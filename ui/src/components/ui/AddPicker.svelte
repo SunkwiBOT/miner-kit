@@ -25,6 +25,7 @@
     key: (offer: T) => string;
     name: (offer: T) => string;
     taken: (offer: T) => boolean;
+    refused?: (offer: T) => string | null;
     details: (offer: T) => string[];
     lead?: Snippet<[T]>;
     badges?: Snippet<[T]>;
@@ -43,6 +44,7 @@
     key,
     name,
     taken,
+    refused,
     details,
     lead,
     badges,
@@ -86,6 +88,7 @@
     {key}
     {name}
     {taken}
+    {refused}
     {details}
     {lead}
     {badges}

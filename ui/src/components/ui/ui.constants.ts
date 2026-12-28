@@ -144,7 +144,8 @@ export const ROW_HOVER_CLASSES = "hover:before:bg-accent";
 export const ROW_LINK_HOVER_CLASSES = "[&:has(a[href])]:hover:before:bg-accent";
 
 // ! A toggle button that is on (a pinned campaign's pin): coloured on a tint, never struck through.
-export const PRESSED_CLASSES = "bg-primary/15 text-link hover:bg-primary/25 hover:text-link";
+export const PRESSED_CLASSES =
+  "bg-[color-mix(in_oklab,var(--primary)_15%,var(--button-ground,transparent))] text-link hover:bg-[color-mix(in_oklab,var(--primary)_25%,var(--button-ground,transparent))] hover:text-link";
 
 // ! How far a scroll box's content fades out at an edge where more of it hides.
 export const EDGE_FADE_PX = 24;

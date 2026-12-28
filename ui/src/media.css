@@ -17,6 +17,11 @@ tip is the tip's trigger, its `data-slot` taken: `data-meaning` marks it either 
   background-image: linear-gradient(var(--badge-tint, transparent), var(--badge-tint, transparent));
 }
 
+/* ! Over a picture, a button lies on an opaque ground too (`button-variants.ts`). */
+:is([data-over-picture], [data-picture-ground]:has(> [data-picture-layer])) {
+  --button-ground: var(--card);
+}
+
 :is([data-over-picture], [data-picture-ground]:has(> [data-picture-layer]))
   :is([data-viewer-count], [data-viewer-room]) {
   border-radius: var(--radius);

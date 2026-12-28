@@ -16,6 +16,9 @@ const TEXT_TINTS =
 const DANGER_TINTS =
   "[--button-hover:color-mix(in_oklab,var(--destructive)_16%,transparent)] [--button-active:color-mix(in_oklab,var(--destructive)_22%,transparent)]";
 
+// ! `--button-ground`: what a button lies on over a picture (`media.css`), opaque so it reads
+// whatever the picture shows; unset anywhere else.
+
 // ! A label is never cut: one wider than its box takes a second line, the button growing with it.
 export const buttonVariants = tv({
   base: `aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 rounded-lg border border-transparent text-sm font-semibold aria-invalid:ring-3 [&_svg:not([class*='size-'])]:size-4 group/button inline-flex h-fit max-w-full shrink-0 items-center justify-center text-left transition-all outline-hidden focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring select-none disabled:opacity-50 aria-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 ${HOVER} ${ACTIVE}`,
@@ -23,11 +26,11 @@ export const buttonVariants = tv({
     variant: {
       default:
         "bg-primary text-primary-foreground [--button-hover:rgb(0_0_0/14%)] [--button-active:rgb(0_0_0/26%)]",
-      outline: `bg-clip-padding border-border bg-background dark:bg-input/30 dark:border-input not-disabled:not-aria-disabled:hover:text-foreground aria-expanded:text-foreground ${TEXT_TINTS} ${EXPANDED}`,
+      outline: `bg-clip-padding border-border bg-background dark:bg-(--button-ground,color-mix(in_oklab,var(--input)_30%,transparent)) dark:border-input not-disabled:not-aria-disabled:hover:text-foreground aria-expanded:text-foreground ${TEXT_TINTS} ${EXPANDED}`,
       secondary: `bg-secondary text-secondary-foreground ${TEXT_TINTS} ${EXPANDED}`,
-      ghost: `not-disabled:not-aria-disabled:hover:text-foreground aria-expanded:text-foreground ${TEXT_TINTS} ${EXPANDED}`,
-      destructive: `bg-destructive/10 text-destructive-foreground ${DANGER_TINTS}`,
-      "destructive-ghost": `text-destructive-foreground ${DANGER_TINTS}`,
+      ghost: `bg-(--button-ground,transparent) not-disabled:not-aria-disabled:hover:text-foreground aria-expanded:text-foreground ${TEXT_TINTS} ${EXPANDED}`,
+      destructive: `bg-[color-mix(in_oklab,var(--destructive)_10%,var(--button-ground,transparent))] text-destructive-foreground ${DANGER_TINTS}`,
+      "destructive-ghost": `bg-(--button-ground,transparent) text-destructive-foreground ${DANGER_TINTS}`,
       link: "text-primary underline-offset-4 not-disabled:not-aria-disabled:hover:underline not-disabled:not-aria-disabled:active:underline not-disabled:not-aria-disabled:active:decoration-2",
     },
     size: {

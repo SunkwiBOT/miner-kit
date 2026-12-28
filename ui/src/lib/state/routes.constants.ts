@@ -30,6 +30,7 @@ export enum RouteParam {
   CHANNEL = "channel",
   FACET = "facet",
   CLAIMED_SORT = "claimed-sort",
+  STRATEGY_SORT = "strategy-sort",
   // ! A list's search text: in the address only, never kept for a next visit.
   SEARCH = "search",
 }
@@ -94,6 +95,7 @@ export enum AccountPointsTab {
   STREAMERS = "streamers",
   // ! The viewing order.
   RULES = "rules",
+  VIRTUAL = "virtual",
   EXCLUSIONS = "exclusions",
 }
 
@@ -102,6 +104,7 @@ export const ACCOUNT_POINTS_TAB_PARAM: TabGroupType<AccountPointsTab> = {
   slugs: {
     [AccountPointsTab.STREAMERS]: AccountPointsTab.STREAMERS,
     [AccountPointsTab.RULES]: AccountPointsTab.RULES,
+    [AccountPointsTab.VIRTUAL]: AccountPointsTab.VIRTUAL,
     [AccountPointsTab.EXCLUSIONS]: AccountPointsTab.EXCLUSIONS,
   },
 };

@@ -61,6 +61,8 @@
     ontoggle: (login: string, enabled: boolean) => void;
     onedit: (login: string) => void;
     onremove: (login: string) => void;
+    // ! To the channel's virtual strategies.
+    onvirtual: (login: string) => void;
     reserved?: ReservedStreamerType | null;
   };
 
@@ -78,6 +80,7 @@
     ontoggle,
     onedit,
     onremove,
+    onvirtual,
     reserved = null,
   }: StreamerListPropsType = $props();
 
@@ -256,6 +259,20 @@
         onedit={(milestone) => (editing = { login: s.login, milestone })}
         onremove={(milestone) => (removing = { login: s.login, milestone })}
       />
+      {#if s.virtual_strategies.length > 0}
+        <span class="flex" data-virtual-way>
+          <TextButton
+            label={t.virtual_title()}
+            icon={IconName.CHART}
+            count={s.virtual_strategies.length}
+            variant={ButtonVariant.OUTLINE}
+            size={ButtonSize.SM}
+            type={ButtonType.BUTTON}
+            disabled={false}
+            onclick={() => onvirtual(s.login)}
+          />
+        </span>
+      {/if}
       {#if view?.bet_loss?.stopped_at && s.predictions.enabled && limit !== null}
         <BettingStopped accountId={account.id} login={s.login} lost={view.bet_loss.lost} {limit} />
       {/if}

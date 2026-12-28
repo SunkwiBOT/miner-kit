@@ -15,7 +15,10 @@
   import type { StreamerSettingsType } from "../../lib/bindings/StreamerSettingsType";
   import { t } from "../../lib/i18n/i18n.svelte";
   import { announceChange, changedWhenSaved, streamerChange } from "../../lib/state/bulk.svelte";
+  import { coreLimits } from "../../lib/state/limits";
   import { ChangeKind } from "../../lib/state/state.constants";
+  import { newVirtualStrategy } from "../../lib/points/virtual-strategies";
+  import type { VirtualStartType } from "../../lib/points/virtual-strategies.constants";
   import { updateAccountSettings } from "../../lib/state/account-settings.svelte";
   import TextButton from "../ui/TextButton.svelte";
   import Dialog from "../ui/Dialog.svelte";
@@ -31,13 +34,16 @@
     account: AccountSnapshotType;
     login: string;
     known: ChannelType | undefined;
+    // ! Opened for one of its virtual strategies.
+    virtual?: VirtualStartType;
     onclose: () => void;
   };
 
-  let { open, account, login, known, onclose }: StreamerDialogPropsType = $props();
+  let { open, account, login, known, virtual, onclose }: StreamerDialogPropsType = $props();
 
   let channel = $state<ChannelType | null>(null);
   let draft = $state<StreamerSettingsType | null>(null);
+  let shown = $state<string>();
   let opened = $state<StreamerSettingsType | null>(null);
   const dirty = $derived(!sameValue(draft, opened));
   const view = $derived(streamerView(account, login));
@@ -65,6 +71,8 @@
 
   $effect(() => {
     if (!open) {
+      shown = undefined;
+
       return;
     }
 
@@ -74,6 +82,14 @@
       draft = current ? $state.snapshot(current) : null;
       opened = current ? $state.snapshot(current) : null;
       channel = known ?? null;
+      shown = virtual?.id ?? undefined;
+
+      if (draft && virtual?.id === null) {
+        const added = newVirtualStrategy($state.snapshot(draft), coreLimits());
+
+        draft.virtual_strategies.push(added);
+        shown = added.id;
+      }
 
       if (!known) {
         void lookUp(login);
@@ -146,6 +162,7 @@
           accountId={account.id}
           bind:streamer={draft}
           results={view?.virtual_results ?? []}
+          {shown}
         />
       </div>
     {/if}

@@ -1,36 +1,34 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
 
   import type { StreamerSettingsType } from "../../../lib/bindings/StreamerSettingsType";
   import type { VirtualResultType } from "../../../lib/bindings/VirtualResultType";
   import type { VirtualStrategyType } from "../../../lib/bindings/VirtualStrategyType";
-  import { CommandName } from "../../../lib/bindings/CommandName";
-  import { formatPercent, number } from "../../../lib/format.utils";
   import { t } from "../../../lib/i18n/i18n.svelte";
   import { IconName } from "../../../lib/icons.constants";
   import { noBetReason } from "../../../lib/events/event-text.utils";
-  import { randomId } from "../../../lib/ids.utils";
   import { boundNumberInput } from "../../../lib/input.utils";
   import { coreLimits } from "../../../lib/state/limits";
-  import { run } from "../../../lib/state/session";
-  import { nameText, pointsText, strong } from "../../../lib/text.utils";
+  import { nameText, strong } from "../../../lib/text.utils";
   import { Input } from "$lib/components/ui/input";
   import Badge from "../../ui/Badge.svelte";
   import ConfirmDialog from "../../ui/ConfirmDialog.svelte";
   import FormField from "../../ui/FormField.svelte";
   import Icon from "../../ui/Icon.svelte";
   import IconButton from "../../ui/IconButton.svelte";
-  import InfoTip from "../../ui/InfoTip.svelte";
   import Notice from "../../ui/Notice.svelte";
   import TextButton from "../../ui/TextButton.svelte";
   import RichText from "../../ui/RichText.svelte";
   import Tip from "../../ui/Tip.svelte";
   import Toggle from "../../ui/Toggle.svelte";
   import { ButtonSize, ButtonType, ButtonVariant } from "../../ui/button.constants";
-  import { EMPTY_VALUE, NoticeTone } from "../../ui/ui.constants";
+  import { NoticeTone } from "../../ui/ui.constants";
   import { BadgeMeaning } from "../../../lib/badge-meanings.constants";
   import PredictionOptions from "./PredictionOptions.svelte";
+  import VirtualFigures from "./VirtualFigures.svelte";
+  import VirtualRestart from "./VirtualRestart.svelte";
+  import { newVirtualStrategy, virtualFigures } from "../../../lib/points/virtual-strategies";
 
   // ! Other settings tried on the channel's real predictions with points that do not exist, side by
   // side. Saved with the channel; only « Start again » acts at once, on what is already saved.
@@ -38,9 +36,11 @@
     accountId: string;
     streamer: StreamerSettingsType;
     results: VirtualResultType[];
+    // ! The id of the one the window opens on.
+    shown?: string;
   };
 
-  let { accountId, streamer = $bindable(), results }: VirtualStrategiesPropsType = $props();
+  let { accountId, streamer = $bindable(), results, shown }: VirtualStrategiesPropsType = $props();
 
   const limits = $derived(coreLimits());
   const strategies = $derived(streamer.virtual_strategies);
@@ -49,28 +49,30 @@
   let section = $state<HTMLElement | null>(null);
   let restarting = $state<VirtualStrategyType | null>(null);
   let removing = $state<VirtualStrategyType | null>(null);
-  let busy = $state(false);
 
-  const add = async (): Promise<void> => {
-    const id = randomId();
+  const nameField = (id: string): HTMLInputElement | null | undefined =>
+    section?.querySelector<HTMLInputElement>(`#virtual-${id}-name`);
 
-    streamer.virtual_strategies.push({
-      id,
-      name: t.virtual_default_name({ number: strategies.length + 1 }),
-      balance: limits.virtual_balance_default,
-      predictions: {
-        ...$state.snapshot(streamer.predictions),
-        enabled: true,
-        // ! The real balance's minimum means nothing to a virtual one.
-        min_points: limits.bet_points_min,
-        loss_limit: undefined,
-        loss_limit_enabled: undefined,
-      },
-    });
+  const openOn = async (id: string): Promise<void> => {
     open.add(id);
     await tick();
-    section?.querySelector<HTMLInputElement>(`#virtual-${id}-name`)?.focus();
+    nameField(id)?.focus();
   };
+
+  const add = (): void => {
+    const strategy = newVirtualStrategy($state.snapshot(streamer), limits);
+
+    streamer.virtual_strategies.push(strategy);
+    void openOn(strategy.id);
+  };
+
+  $effect(() => {
+    if (shown !== undefined) {
+      const id = shown;
+
+      untrack(() => void openOn(id));
+    }
+  });
 
   // ! The keyboard goes on to the strategy that takes its place, not back to the window's top.
   const remove = async (id: string): Promise<void> => {
@@ -93,73 +95,6 @@
     if (!open.delete(id)) {
       open.add(id);
     }
-  };
-
-  const restart = async (): Promise<void> => {
-    if (!restarting) {
-      return;
-    }
-
-    busy = true;
-
-    if (
-      await run({
-        command: CommandName.RESTART_VIRTUAL_STRATEGY,
-        account_id: accountId,
-        login: streamer.login,
-        strategy_id: restarting.id,
-      })
-    ) {
-      restarting = null;
-    }
-
-    busy = false;
-  };
-
-  const signed = (value: number): string => (value > 0 ? `+${number(value)}` : number(value));
-
-  // ! Before a first settled bet there is no rate to tell.
-  const rate = (part: number, whole: number): string =>
-    whole > 0 ? formatPercent((part * 100) / whole) : EMPTY_VALUE;
-
-  type FigureType = { label: string; value: string; hint?: string; tone?: string };
-
-  const amount = (value: string): string => pointsText(value, streamer.login);
-
-  const figures = (result: VirtualResultType): FigureType[] => {
-    const settled = result.won + result.lost;
-
-    return [
-      { label: t.virtual_balance(), value: amount(number(result.balance)) },
-      {
-        label: t.virtual_net(),
-        value: amount(signed(result.net)),
-        tone:
-          result.net > 0
-            ? "text-success-emphasis"
-            : result.net < 0
-              ? "text-destructive"
-              : undefined,
-      },
-      {
-        label: t.virtual_roi(),
-        value: strong(rate(result.net, result.staked)),
-        hint: t.virtual_roi_hint(),
-      },
-      {
-        label: t.virtual_win_rate(),
-        value: strong(rate(result.won, settled)),
-      },
-      {
-        label: t.virtual_drawdown(),
-        value:
-          result.drawdown > 0
-            ? `${amount(number(-result.drawdown))} ${strong(`(${formatPercent(result.drawdown_percent)})`)}`
-            : amount(number(0)),
-        hint: t.virtual_drawdown_hint(),
-      },
-      { label: t.virtual_bets(), value: strong(number(result.bets)) },
-    ];
   };
 </script>
 
@@ -185,7 +120,7 @@
         reason={strategies.length >= limits.virtual_strategies_max
           ? t.virtual_add_maximum({ maximum: strong(limits.virtual_strategies_max) })
           : undefined}
-        onclick={() => void add()}
+        onclick={add}
       />
     </span>
   </div>
@@ -193,7 +128,7 @@
     <Notice tone={NoticeTone.INFO} text={t.virtual_safe()} />
   {/if}
   {#each strategies as strategy, index (strategy.id)}
-    {@const shown = open.has(strategy.id)}
+    {@const unfolded = open.has(strategy.id)}
     {@const result = results.find((one) => one.strategy_id === strategy.id)}
     {@const id = `virtual-${strategy.id}`}
     <div class="flex flex-col rounded-lg border" data-virtual-strategy={strategy.name}>
@@ -201,14 +136,14 @@
         <button
           class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left text-sm font-semibold"
           type="button"
-          aria-expanded={shown}
+          aria-expanded={unfolded}
           aria-controls={id}
           onclick={() => toggle(strategy.id)}
         >
           <Icon
             name={IconName.RIGHT}
             size={16}
-            class={shown ? "rotate-90 transition-transform" : "transition-transform"}
+            class={unfolded ? "rotate-90 transition-transform" : "transition-transform"}
           />
           <Tip text={nameText(strategy.name)} whenCut={true}>
             {#snippet children(props)}
@@ -258,22 +193,10 @@
         </span>
       </div>
       {#if result}
-        <dl
-          class="grid grid-cols-2 gap-x-4 gap-y-2 border-t px-3 py-2.5 @md:grid-cols-3"
-          data-virtual-result
-        >
-          {#each figures(result) as figure (figure.label)}
-            <div class="flex min-w-0 flex-col">
-              <dt class="flex min-h-5 items-center gap-1 text-xs text-muted-foreground">
-                {figure.label}
-                {#if figure.hint}<InfoTip title={figure.label} text={figure.hint} />{/if}
-              </dt>
-              <dd class={["text-sm tabular-nums", figure.tone]}>
-                <RichText text={figure.value} />
-              </dd>
-            </div>
-          {/each}
-        </dl>
+        <VirtualFigures
+          figures={virtualFigures(result, streamer.login)}
+          class="border-t px-3 py-2.5"
+        />
         {@const reason = result.last_skip && noBetReason(result.last_skip, streamer.login)}
         {#if reason && strategy.predictions.enabled}
           <p class="border-t px-3 py-2 text-hint text-muted-foreground" data-virtual-reason>
@@ -281,7 +204,7 @@
           </p>
         {/if}
       {/if}
-      {#if shown}
+      {#if unfolded}
         <div class="flex flex-col gap-4 border-t p-3" {id}>
           <div class="grid gap-3 @md:grid-cols-2">
             <FormField id="{id}-name" label={t.virtual_name()}>
@@ -319,17 +242,10 @@
   {/each}
 </section>
 
-<ConfirmDialog
-  open={restarting !== null}
-  title={t.virtual_restart_title()}
-  text={t.virtual_restart_text({ name: strong(restarting?.name ?? "") })}
-  confirmLabel={t.virtual_restart()}
-  busyLabel={t.virtual_restarting()}
-  confirmIcon={IconName.UNDO}
-  confirmVariant={ButtonVariant.PRIMARY}
-  {busy}
-  onconfirm={() => void restart()}
-  oncancel={() => (restarting = null)}
+<VirtualRestart
+  {accountId}
+  target={restarting && { login: streamer.login, strategy: restarting }}
+  onclose={() => (restarting = null)}
 />
 
 <ConfirmDialog

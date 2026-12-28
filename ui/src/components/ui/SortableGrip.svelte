@@ -56,7 +56,7 @@
   </button>
 {:else}
   <span
-    class="relative z-10 inline-flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-link transition-colors outline-none hover:bg-accent hover:text-link-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 active:cursor-grabbing"
+    class="relative z-10 inline-flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm bg-(--button-ground,transparent) text-link transition-[color] outline-none hover:bg-[image:linear-gradient(var(--accent),var(--accent))] hover:text-link-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 active:cursor-grabbing"
     role="button"
     tabindex="0"
     data-sortable-grip={id}

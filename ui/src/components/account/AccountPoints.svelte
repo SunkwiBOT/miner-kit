@@ -59,6 +59,15 @@
   import ExclusionModules from "./exclusions/ExclusionModules.svelte";
   import StreamerList from "./points/StreamerList.svelte";
   import ViewingOrder from "./points/ViewingOrder.svelte";
+  import VirtualBoard from "./points/VirtualBoard.svelte";
+  import { sortVirtual, virtualEntries } from "../../lib/points/virtual-strategies";
+  import {
+    VIRTUAL_SORT_PARAM,
+    VirtualSort,
+    type VirtualStartType,
+  } from "../../lib/points/virtual-strategies.constants";
+  import { showSpotlight } from "../../lib/spotlight.svelte";
+  import { revealRow } from "../../lib/state/row-lists";
   import { CHANNEL_POINTS_PAGE_SIDES } from "../../platform/exclusions";
   import {
     PLATFORM_POINTS_BANNERS,
@@ -127,7 +136,27 @@
 
   // ! Asked once, on arrival: the page then keeps its own dialog state.
   let adding = $state(untrack(() => takeAddChannelRequest(account.id)));
-  let editing = $state<string | null>(null);
+  let editing = $state<{ login: string; virtual?: VirtualStartType } | null>(null);
+
+  const seeStrategies = (login: string): void => {
+    const shown = openTab(VIRTUAL_SORT_PARAM, Object.values(VirtualSort), VirtualSort.NET);
+    const best = sortVirtual(virtualEntries(account), shown).find((one) => one.login === login);
+
+    showTab(ACCOUNT_POINTS_TAB_PARAM, AccountPointsTab.VIRTUAL);
+
+    if (best) {
+      const { id } = best.strategy;
+
+      void showSpotlight([
+        `[data-virtual-row="${CSS.escape(id)}"]`,
+        () => {
+          revealRow(id);
+
+          return null;
+        },
+      ]);
+    }
+  };
   let importing = $state(false);
 
   const members = $derived(
@@ -273,6 +302,12 @@
         },
         { value: AccountPointsTab.RULES, label: t.order_tab(), icon: IconName.LIST_ORDERED },
         {
+          value: AccountPointsTab.VIRTUAL,
+          label: t.virtual_title(),
+          icon: IconName.CHART,
+          count: streamers.reduce((sum, s) => sum + s.virtual_strategies.length, 0),
+        },
+        {
           value: AccountPointsTab.EXCLUSIONS,
           label: t.drops_tab_exclusions(),
           icon: IconName.EYE_OFF,
@@ -291,6 +326,18 @@
 
   {#if tab === AccountPointsTab.EXCLUSIONS}
     <ExclusionModules {account} focus={CHANNEL_POINTS_PAGE_SIDES} />
+  {:else if tab === AccountPointsTab.VIRTUAL}
+    {#if pointsOn}
+      <VirtualBoard
+        {account}
+        channels={streamers.filter((s) => s.login !== supportLogin)}
+        {channelOf}
+        noChannel={addStep}
+        onopen={(login, virtual) => (editing = { login, virtual })}
+      />
+    {:else}
+      {@render pointsOffMessage()}
+    {/if}
   {:else if tab === AccountPointsTab.RULES}
     {#if pointsOn}
       <div class="max-w-4xl">
@@ -386,7 +433,8 @@
             onselect={select}
             onreorder={reorder}
             ontoggle={setEnabled}
-            onedit={(login) => (editing = login)}
+            onedit={(login) => (editing = { login })}
+            onvirtual={seeStrategies}
             onremove={(login) => (removing = login)}
             {reserved}
           />
@@ -540,8 +588,9 @@
 <StreamerDialog
   open={editing !== null}
   {account}
-  login={editing ?? ""}
-  known={editing ? channelOf(editing) : undefined}
+  login={editing?.login ?? ""}
+  known={editing ? channelOf(editing.login) : undefined}
+  virtual={editing?.virtual}
   onclose={() => (editing = null)}
 />
 

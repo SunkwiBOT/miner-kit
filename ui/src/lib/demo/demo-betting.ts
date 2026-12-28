@@ -23,6 +23,10 @@ const UNDERDOG = "demo-underdog";
 
 const FAVOURITE = "demo-favourite";
 
+const MAJORITY = "demo-majority";
+
+const PATIENT = "demo-patient";
+
 const PLAYED: Record<string, Omit<VirtualResultType, "strategy_id">> = {
   [UNDERDOG]: {
     balance: 131_400,
@@ -47,6 +51,18 @@ const PLAYED: Record<string, Omit<VirtualResultType, "strategy_id">> = {
     net: -11_750,
     drawdown: 27_900,
     drawdown_percent: 24.6,
+  },
+  [MAJORITY]: {
+    balance: 109_300,
+    bets: 23,
+    won: 16,
+    lost: 7,
+    refunded: 0,
+    open: 0,
+    staked: 61_500,
+    net: 9_300,
+    drawdown: 4_800,
+    drawdown_percent: 4.6,
   },
 };
 
@@ -78,6 +94,27 @@ export const demoBetting = (
       name: "10%",
       balance: 100_000,
       predictions: { ...predictions, enabled: true, strategy: Strategy.PERCENTAGE },
+    },
+  ],
+});
+
+// ! A channel it only tries strategies on, one of them without a bet yet.
+export const demoTrying = (
+  predictions: PredictionSettingsType,
+): { predictions: PredictionSettingsType; virtual_strategies: VirtualStrategyType[] } => ({
+  predictions,
+  virtual_strategies: [
+    {
+      id: MAJORITY,
+      name: "Majority",
+      balance: 100_000,
+      predictions: { ...predictions, enabled: true, strategy: Strategy.MOST_VOTED },
+    },
+    {
+      id: PATIENT,
+      name: "8.00x",
+      balance: 50_000,
+      predictions: { ...predictions, enabled: true, strategy: Strategy.HIGH_ODDS, min_odds: 8 },
     },
   ],
 });
