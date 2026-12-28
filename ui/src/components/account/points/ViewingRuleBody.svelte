@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
+
   import { cn } from "$lib/utils";
   import type { ChannelType } from "../../../lib/bindings/ChannelType";
   import { t } from "../../../lib/i18n/i18n.svelte";
@@ -19,9 +21,10 @@
     logins: string[];
     kind: string;
     channelOf: (login: string) => ChannelType | undefined;
+    children?: Snippet;
   };
 
-  let { view, text, on, logins, kind, channelOf }: ViewingRuleBodyPropsType = $props();
+  let { view, text, on, logins, kind, channelOf, children }: ViewingRuleBodyPropsType = $props();
 
   // ! A long list of live channels shows its first ones, then « +X » opening a searchable list.
   const SHOWN_CHANNELS = 5;
@@ -47,6 +50,7 @@
       <RichText text={view.note()} />
     </span>
   {/if}
+  {@render children?.()}
   {#if logins.length > 0}
     <span class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
       {t.farm_viewing_live()}

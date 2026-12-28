@@ -23,6 +23,12 @@ const SHARED_POINTS_REASONS = {
     icon: IconName.STAR,
     meaning: BadgeMeaning.PREMIUM,
   },
+  [PointsReason.BALANCE]: {
+    label: () => t.channel_points_reason_balance(),
+    hint: () => t.channel_points_reason_balance_hint(),
+    icon: IconName.CHANNEL_POINTS,
+    meaning: BadgeMeaning.LABEL,
+  },
   [PointsReason.LIST_ORDER]: {
     label: () => t.channel_points_reason_list_order(),
     hint: () => t.channel_points_reason_list_order_hint(),

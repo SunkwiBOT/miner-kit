@@ -209,9 +209,11 @@
       return unread;
     }
 
-    return module.kind === PlaceKind.DROP
-      ? t.overview_now_no_campaign()
-      : t.overview_now_no_channel();
+    if (module.kind === PlaceKind.DROP) {
+      return t.overview_now_no_campaign();
+    }
+
+    return facts.livePaused ? t.overview_now_no_channel_paused() : t.overview_now_no_channel();
   };
 
   const farmHalf = $derived(
@@ -371,7 +373,11 @@
           <h3 class="mt-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             {t.overview_waiting()}
           </h3>
-          <WaitingChannels {account} empty={unread ?? t.overview_next_empty_points()} />
+          <WaitingChannels
+            {account}
+            empty={unread ??
+              (facts.livePaused ? t.overview_next_empty_paused() : t.overview_next_empty_points())}
+          />
         {/if}
       </div>
     </Panel>

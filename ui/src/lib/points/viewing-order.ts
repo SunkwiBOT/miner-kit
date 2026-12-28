@@ -4,13 +4,19 @@ import { PointsRule } from "../bindings/PointsRule";
 import { orderSentence } from "../format.utils";
 import { type LabelledPointsReasonType, POINTS_REASONS } from "./points-reasons";
 import { moveLike, placeOf } from "../accounts/changes.utils";
-import { saveSwitch } from "../accounts/farm-edits";
+import { saveSwitch, saveValue } from "../accounts/farm-edits";
 import { changeAccounts, ruleMoved } from "../state/bulk.svelte";
 import { PLATFORM_POINTS_RULES } from "../../platform/points";
 
 type PointsToggleType = {
   on: (settings: AccountSettingsType) => boolean;
   set: (settings: AccountSettingsType, on: boolean) => void;
+};
+
+type PointsChoiceType = {
+  value: (settings: AccountSettingsType) => string;
+  options: () => { value: string; label: string }[];
+  set: (settings: AccountSettingsType, value: string) => void;
 };
 
 // ! A rule of the viewing order or a fallback after it, as the app declares it: the reasons its
@@ -26,6 +32,8 @@ export type PointsRuleViewType = {
   info?: () => string;
   note?: () => string;
   toggle: PointsToggleType | null;
+  // ! Which of its channels come first, when the rule lets the user choose.
+  choice?: PointsChoiceType;
   takes: (account: AccountSnapshotType, login: string) => boolean;
 };
 
@@ -106,3 +114,14 @@ export const switchOption = (
   on: boolean,
 ): Promise<boolean> =>
   saveSwitch(account, option.title(), on, (settings) => option.toggle.set(settings, on));
+
+export const chooseInRule = (
+  account: AccountSnapshotType,
+  title: string,
+  choice: PointsChoiceType,
+  value: string,
+): Promise<boolean> => {
+  const label = choice.options().find((option) => option.value === value)?.label ?? value;
+
+  return saveValue(account, title, label, (settings) => choice.set(settings, value));
+};

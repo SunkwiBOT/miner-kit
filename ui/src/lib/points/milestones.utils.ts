@@ -1,7 +1,9 @@
+import type { AccountSnapshotType } from "../bindings/AccountSnapshotType";
 import type { CoreLimitsType } from "../bindings/CoreLimitsType";
 import { MilestoneAction } from "../bindings/MilestoneAction";
 import type { MilestoneKind } from "../bindings/MilestoneKind";
 import type { MilestoneType } from "../bindings/MilestoneType";
+import { PointsReason } from "../bindings/PointsReason";
 import type { ReachedMilestoneType } from "../bindings/ReachedMilestoneType";
 import type { StreamerSettingsType } from "../bindings/StreamerSettingsType";
 import type { StreamerViewType } from "../bindings/StreamerViewType";
@@ -113,6 +115,14 @@ export const reachedOf = (
   milestone: MilestoneType,
 ): ReachedMilestoneType | undefined =>
   view?.milestones_reached.find((reached) => sameMilestone(reached, milestone));
+
+export const watchedDespiteGoal = (account: AccountSnapshotType, login: string): boolean =>
+  account.slots.some(
+    ({ channel, purpose }) =>
+      channel.login === login &&
+      purpose.kind === "POINTS" &&
+      purpose.reason !== PointsReason.MILESTONE_REACHED,
+  );
 
 // ! What a channel's reached goals do to it now, as the core reads them: the strongest action
 // among them (the order of `MilestoneAction`), null while none is reached.

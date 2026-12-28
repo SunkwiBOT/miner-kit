@@ -6,10 +6,12 @@
   import { PointsRule } from "../../../lib/bindings/PointsRule";
   import { isLive } from "../../../lib/channels/channels.svelte";
   import { t } from "../../../lib/i18n/i18n.svelte";
-  import { reachedAction } from "../../../lib/points/milestones.utils";
-  import { moveRule, ruleName, switchRule } from "../../../lib/points/viewing-order";
+  import { reachedAction, watchedDespiteGoal } from "../../../lib/points/milestones.utils";
+  import { chooseInRule, moveRule, ruleName, switchRule } from "../../../lib/points/viewing-order";
   import { PLATFORM_POINTS_RULES, PLATFORM_POINTS_SUPPORT } from "../../../platform/points";
+  import { MenuAlign } from "../../ui/menu.constants";
   import Panel from "../../ui/Panel.svelte";
+  import Select from "../../ui/Select.svelte";
   import SortableList from "../../ui/SortableList.svelte";
   import Toggle from "../../ui/Toggle.svelte";
   import { ListSize } from "../../ui/virtual-list.constants";
@@ -35,10 +37,13 @@
     supportLogin !== null && PLATFORM_POINTS_SUPPORT?.lifted?.(account, supportLogin) === true,
   );
 
-  // ! What each channel's reached goals do to it, as the core ranks it.
+  // ! What each channel's reached goals do to it, as the core ranks it: nothing for now on one
+  // watched for another reason.
   const reached = $derived(
     new Map(
-      points.streamers.map((s) => [s.login, reachedAction(s, streamerView(account, s.login))]),
+      points.streamers
+        .filter(({ login }) => !watchedDespiteGoal(account, login))
+        .map((s) => [s.login, reachedAction(s, streamerView(account, s.login))]),
     ),
   );
 
@@ -107,7 +112,20 @@
           logins={matches.get(rule) ?? []}
           kind={rule}
           {channelOf}
-        />
+        >
+          {#if view.choice}
+            {@const { choice } = view}
+            <span class="w-full max-w-80" data-rule-choice={rule}>
+              <Select
+                value={choice.value(account.settings)}
+                options={choice.options()}
+                label={ruleName(view)}
+                align={MenuAlign.LEFT}
+                onchange={(value) => void chooseInRule(account, ruleName(view), choice, value)}
+              />
+            </span>
+          {/if}
+        </ViewingRuleBody>
       {/snippet}
       {#snippet actions(rule)}
         {@const view = PLATFORM_POINTS_RULES[rule]}

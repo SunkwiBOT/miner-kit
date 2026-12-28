@@ -15,7 +15,7 @@
   import { QUEUE_PREVIEW } from "./account.constants";
 
   // ! The channels of the account's list that are live but wait for a points place, in the list's
-  // order.
+  // order. A paused one waits for none.
   type WaitingChannelsPropsType = { account: AccountSnapshotType; empty: string };
 
   let { account, empty }: WaitingChannelsPropsType = $props();
@@ -25,7 +25,9 @@
       const view = streamerView(account, entry.login);
       const channel = view?.channel;
 
-      return entry.enabled && view && channel?.live && !view.watching ? [channel] : [];
+      return entry.enabled && view && channel?.live && !view.watching && !view.paused
+        ? [channel]
+        : [];
     }),
   );
 </script>

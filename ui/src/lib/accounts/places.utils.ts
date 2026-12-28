@@ -113,6 +113,8 @@ export type PlaceFactsType = {
   badge: boolean;
   pointsWatched: number;
   listed: number;
+  // ! Every live channel of the list left to watch is paused.
+  livePaused: boolean;
   paused: boolean;
 };
 
@@ -137,7 +139,17 @@ export const placeFacts = (
         ? DropPlace.BESIDE
         : DropPlace.SHARED;
   const points = account.slots.filter((slot) => slot.purpose.kind === SlotPurposeKind.POINTS);
-  const channelPoints = account.settings.channel_points;
+  const listed = account.settings.channel_points.streamers.filter(
+    (streamer) =>
+      streamer.enabled &&
+      streamer.login !== supportLogin &&
+      !ownsChannel(account, streamerView(account, streamer.login)?.channel?.id),
+  );
+  const left = listed.flatMap(({ login }) => {
+    const view = streamerView(account, login);
+
+    return view?.channel?.live && !view.watching ? [view] : [];
+  });
 
   return {
     unread: placesUnread(account, platform),
@@ -152,12 +164,8 @@ export const placeFacts = (
     // ! The Drop's channel among the best points channels counts as one of them.
     pointsWatched:
       points.length + (drop === DropPlace.BESIDE && account.capacity === credited ? 1 : 0),
-    listed: channelPoints.streamers.filter(
-      (streamer) =>
-        streamer.enabled &&
-        streamer.login !== supportLogin &&
-        !ownsChannel(account, streamerView(account, streamer.login)?.channel?.id),
-    ).length,
+    listed: listed.length,
+    livePaused: left.length > 0 && left.every((view) => view.paused),
     paused: account.status === AccountStatus.PAUSED,
   };
 };
@@ -237,24 +245,33 @@ export const placesSentence = (facts: PlaceFactsType, platform: PlacesPlatformTy
   return t.overview_places_waiting(counted(facts.places));
 };
 
-// ! Why free points places stay free: the list is empty, or none of it is live.
+// ! Why free points places stay free: the list is empty, the live channels left in it are paused, or
+// none of it is live.
 export enum FreeReason {
   EMPTY_LIST = "EMPTY_LIST",
+  PAUSED = "PAUSED",
   OFFLINE = "OFFLINE",
 }
 
 const FREE_SENTENCES: Record<FreeReason, (count: CountedType) => string> = {
   [FreeReason.EMPTY_LIST]: (count) => t.overview_free_empty(count),
+  [FreeReason.PAUSED]: (count) => t.overview_free_paused(count),
   [FreeReason.OFFLINE]: (count) => t.overview_free_offline(count),
 };
 
-export const freeReason = (facts: PlaceFactsType): FreeReason =>
-  facts.listed === 0 ? FreeReason.EMPTY_LIST : FreeReason.OFFLINE;
+export const freeReason = (facts: PlaceFactsType): FreeReason => {
+  if (facts.listed === 0) {
+    return FreeReason.EMPTY_LIST;
+  }
+
+  return facts.livePaused ? FreeReason.PAUSED : FreeReason.OFFLINE;
+};
 
 // ! A free points place says why no channel takes it, never « nothing to watch »: the Drop's
 // channel may be watched meanwhile (`idleSentence` is for nothing watched at all).
 const FREE_IDLE: Record<FreeReason, () => string> = {
   [FreeReason.EMPTY_LIST]: () => t.overview_points_none_empty(),
+  [FreeReason.PAUSED]: () => t.overview_points_none_paused(),
   [FreeReason.OFFLINE]: () => t.overview_points_none_offline(),
 };
 
@@ -465,6 +482,12 @@ export const accountUnread = (
   platform: PlacesPlatformType,
 ): string | null => unreadSentence(placesUnread(account, platform));
 
+const IDLE_LIST: Record<FreeReason, () => string> = {
+  [FreeReason.EMPTY_LIST]: () => t.overview_idle_list_empty(),
+  [FreeReason.PAUSED]: () => t.overview_idle_list_paused(),
+  [FreeReason.OFFLINE]: () => t.overview_idle_list_offline(),
+};
+
 // ! Nothing watched at all, while something is farmed: what the account waits for.
 export const idleSentence = (facts: PlaceFactsType): string => {
   if (facts.unread) {
@@ -476,8 +499,8 @@ export const idleSentence = (facts: PlaceFactsType): string => {
   }
 
   if (facts.drop === DropPlace.OFF) {
-    return facts.listed === 0 ? t.overview_idle_list_empty() : t.overview_idle_list_offline();
+    return IDLE_LIST[freeReason(facts)]();
   }
 
-  return t.overview_idle_all();
+  return facts.livePaused ? t.overview_idle_all_paused() : t.overview_idle_all();
 };
