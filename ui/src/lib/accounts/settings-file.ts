@@ -292,6 +292,7 @@ const imported = (
     ...(file.drops && { drops: { ...own.drops, ...file.drops } }),
     channel_points: points,
     farm,
+    exclusions: { ...own.exclusions, ...file.exclusions },
   };
 };
 

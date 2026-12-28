@@ -368,6 +368,24 @@ export const exclusionChange = (
   };
 };
 
+// ! A channel leaves every side or none.
+export const channelExclusionChange = (
+  kind: ChangeKind.EXCLUSION_ADDED | ChangeKind.EXCLUSION_REMOVED,
+  channel: TextPersonType,
+  sides: string,
+): ChangeToastType => ({
+  kind,
+  people: [channel],
+  describe: (accounts) => {
+    const name = personMarker(0);
+    const account = peopleMarkers(1, accounts);
+
+    return kind === ChangeKind.EXCLUSION_ADDED
+      ? t.exclusions_change_added_detail({ name, sides, account })
+      : t.exclusions_change_removed_detail({ name, account });
+  },
+});
+
 export const bulk = $state<BulkStateType>({ open: false, sourceIds: [], changes: [] });
 
 export const closeBulk = (): void => {

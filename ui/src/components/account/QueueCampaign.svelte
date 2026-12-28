@@ -9,11 +9,14 @@
     queueStateView,
   } from "../../lib/accounts/campaign-states.utils";
   import { queuedView } from "../../lib/accounts/drops.utils";
+  import { openExclusionList } from "../../lib/accounts/left-out.utils";
   import { campaignDates, queueWhy } from "../../lib/accounts/why.utils";
   import { UNKNOWN_CAMPAIGN_VIEW } from "../../lib/badge-views.constants";
   import { badgeProps } from "../../lib/badge-views.utils";
   import type { AccountSnapshotType } from "../../lib/bindings/AccountSnapshotType";
   import type { CampaignType } from "../../lib/bindings/CampaignType";
+  import { ExclusionList } from "../../lib/bindings/ExclusionList";
+  import { QueueBlock } from "../../lib/bindings/QueueBlock";
   import type { QueueItemType } from "../../lib/bindings/QueueItemType";
   import { QueueReason } from "../../lib/bindings/QueueReason";
   import { campaignArtShape } from "../../lib/catalogue/campaign-picture.utils";
@@ -27,6 +30,7 @@
   import { BoxArtSize } from "../../lib/format.constants";
   import { boxArt, liveCount } from "../../lib/format.utils";
   import { shownName, t } from "../../lib/i18n/i18n.svelte";
+  import { IconName } from "../../lib/icons.constants";
   import { ticker } from "../../lib/state/ticker.svelte";
   import { linkMarker, nameText } from "../../lib/text.utils";
   import { farmedForView } from "../../platform/campaign-views";
@@ -34,7 +38,9 @@
   import Badge from "../ui/Badge.svelte";
   import DetailLine from "../ui/DetailLine.svelte";
   import LinkText from "../ui/LinkText.svelte";
+  import TextButton from "../ui/TextButton.svelte";
   import Thumb from "../ui/Thumb.svelte";
+  import { ButtonSize, ButtonType, ButtonVariant } from "../ui/button.constants";
   import { LinkMark, LinkSize } from "../ui/link.constants";
   import { ThumbSize } from "../ui/picture.constants";
   import { RAISED_CLASSES, STRETCHED_BUTTON_CLASSES } from "../ui/ui.constants";
@@ -92,6 +98,18 @@
   const subtitle = $derived(c ? campaignSubtitle(c) : "");
 </script>
 
+{#snippet seeExcluded()}
+  <TextButton
+    label={t.exclusions_see_channels()}
+    icon={IconName.SETTINGS}
+    variant={ButtonVariant.OUTLINE}
+    size={ButtonSize.SM}
+    type={ButtonType.BUTTON}
+    disabled={false}
+    onclick={() => openExclusionList(account.id, ExclusionList.CHANNEL)}
+  />
+{/snippet}
+
 <span class={cn("shrink-0", skipped && "opacity-55 grayscale")}>
   <Thumb
     src={boxArt(c ? campaignArtUrl(c) : queued?.art, BoxArtSize.ROW)}
@@ -120,7 +138,11 @@
       {#if !c && !item?.name}<Badge {...badgeProps(UNKNOWN_CAMPAIGN_VIEW)} />{/if}
       <Badge {...state ?? queueReasonView(item?.reason ?? QueueReason.ORDERED)} wraps={true} />
       {#if why}
-        <WhyBadge reasons={why.reasons} delays={why.delays} />
+        <WhyBadge
+          reasons={why.reasons}
+          delays={why.delays}
+          action={item?.blocked === QueueBlock.EXCLUDED_CHANNELS ? seeExcluded : undefined}
+        />
       {:else if left}
         <LeftOutWhy
           {account}

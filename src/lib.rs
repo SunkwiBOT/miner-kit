@@ -1,5 +1,6 @@
 pub mod account;
 pub mod balances;
+pub mod channel_breaks;
 pub mod chosen_avatar;
 pub mod clock;
 #[cfg(feature = "tauri")]

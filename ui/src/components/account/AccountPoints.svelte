@@ -102,7 +102,7 @@
   const excludedCount = $derived(
     [...exclusions.ignored, ...exclusions.categories, ...exclusions.words].filter(
       (entry) => entry.sides.channel_points,
-    ).length,
+    ).length + exclusions.channels.length,
   );
 
   const choose = (next: string): void => {

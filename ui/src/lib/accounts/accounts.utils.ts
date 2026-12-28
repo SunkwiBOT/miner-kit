@@ -271,6 +271,10 @@ const SHARED_QUEUE_BLOCKS = {
     label: () => t.dashboard_queue_blocked_no_live_channel(),
     hint: () => t.badge_hint_blocked_no_live(),
   },
+  [QueueBlock.EXCLUDED_CHANNELS]: {
+    label: () => t.exclusions_channels(),
+    hint: () => t.campaign_hint_live_channels_excluded(),
+  },
   [QueueBlock.ONE_CAMPAIGN_AT_A_TIME]: {
     label: () => t.dashboard_queue_blocked_one_campaign_at_a_time(),
     hint: () => t.badge_hint_blocked_one_at_a_time(),

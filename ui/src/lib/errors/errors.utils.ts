@@ -63,6 +63,7 @@ const SHARED_MESSAGES = {
   [ErrorApiMessage.PROXY_UNREADABLE]: () => t.error_proxy_unreadable(),
   [ErrorApiMessage.INVALID_STREAMER_LOGIN]: () => t.error_invalid_streamer_login(),
   [ErrorApiMessage.OWN_CHANNEL]: () => t.own_channel_reason(),
+  [ErrorApiMessage.NO_OTHER_CHANNEL]: () => t.channel_change_none(),
   [ErrorApiMessage.PASSPHRASE_REQUIRED]: () => t.error_passphrase_required(),
   [ErrorApiMessage.NOTIFICATION_FAILED]: () => t.error_notification_failed(),
   [ErrorApiMessage.WEBHOOK_LOCAL_ADDRESS]: () =>

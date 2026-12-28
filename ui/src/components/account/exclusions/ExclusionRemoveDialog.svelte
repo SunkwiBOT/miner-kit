@@ -1,7 +1,7 @@
 <script lang="ts">
   import { editExclusion, sidesText } from "../../../lib/accounts/exclusion-edits";
   import { exclusionName, type ExclusionRowType } from "../../../lib/accounts/exclusion-rows";
-  import { liveSides } from "../../../lib/accounts/exclusions.utils";
+  import { liveSides, type SidedExclusionList } from "../../../lib/accounts/exclusions.utils";
   import type { AccountSnapshotType } from "../../../lib/bindings/AccountSnapshotType";
   import { ExclusionList } from "../../../lib/bindings/ExclusionList";
   import type { ExclusionSide } from "../../../lib/bindings/ExclusionSide";
@@ -24,7 +24,7 @@
 
   let { account, row, onclose }: ExclusionRemoveDialogPropsType = $props();
 
-  const TITLES: Record<ExclusionList, () => string> = {
+  const TITLES: Record<SidedExclusionList, () => string> = {
     [ExclusionList.CATEGORY]: () => t.exclusions_remove_title_category(),
     [ExclusionList.WORD]: () => t.exclusions_remove_title_word(),
     [ExclusionList.IGNORED]: () => t.exclusions_remove_title_ignored(),

@@ -184,7 +184,8 @@
       account.settings.farm.priority_categories.length +
       account.settings.exclusions.ignored.length +
       account.settings.exclusions.categories.length +
-      account.settings.exclusions.words.length,
+      account.settings.exclusions.words.length +
+      account.settings.exclusions.channels.length,
   });
 
   const isShared = (value: string): value is AccountDropsTab =>

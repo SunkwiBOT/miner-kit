@@ -72,6 +72,29 @@ const waitScrollSettled = async (element: Element): Promise<void> => {
   }
 };
 
+const cut = (element: Element): boolean => {
+  const box = element.getBoundingClientRect();
+  const page = element.closest("main")?.getBoundingClientRect();
+
+  return page !== undefined && (box.top < page.top || box.bottom > page.bottom);
+};
+
+// ! A part taller than the window shows its top, where its first rows are.
+const bringIntoView = async (element: Element): Promise<void> => {
+  const tall = element.getBoundingClientRect().height > innerHeight * 0.7;
+  const scroll = async (): Promise<void> => {
+    element.scrollIntoView({ block: tall ? "start" : "center", behavior: "smooth" });
+    await waitScrollSettled(element);
+  };
+
+  await scroll();
+
+  // ! A page that grows meanwhile stops the smooth scroll on its way.
+  if (!tall && cut(element)) {
+    await scroll();
+  }
+};
+
 // ! The page the jump just opened may still be laying itself out: retried for a short while.
 const findSoon = async (targets: readonly SpotlightTargetType[]): Promise<Element | null> => {
   const until = Date.now() + FIND_TIMEOUT_MS;
@@ -134,11 +157,7 @@ export const showSpotlight = async (
     return element;
   }
 
-  // ! A part taller than the window shows its top, where its first rows are.
-  const tall = element.getBoundingClientRect().height > innerHeight * 0.7;
-
-  element.scrollIntoView({ block: tall ? "start" : "center", behavior: "smooth" });
-  await waitScrollSettled(element);
+  await bringIntoView(element);
 
   if (run !== spotlightState.run) {
     return element;

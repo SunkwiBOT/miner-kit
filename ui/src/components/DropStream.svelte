@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
+
   import type { ChannelType } from "../lib/bindings/ChannelType";
   import { channelUrl } from "../platform/links";
   import ChannelAvatar from "./ui/ChannelAvatar.svelte";
@@ -11,10 +13,10 @@
 
   // ! The stream a Drop is farmed on, pinned to the right edge of that Drop's block: its picture
   // with the LIVE badge, its name, and its viewer count under the name, the one place where the
-  // count does not sit beside the name.
-  type DropStreamPropsType = { channel: ChannelType };
+  // count does not sit beside the name. `children`: what can be done with it, under it.
+  type DropStreamPropsType = { channel: ChannelType; children?: Snippet };
 
-  let { channel }: DropStreamPropsType = $props();
+  let { channel, children }: DropStreamPropsType = $props();
 </script>
 
 <span
@@ -39,4 +41,5 @@
       {#if channel.viewers !== undefined}<ViewerCount count={channel.viewers} last />{/if}
     </span>
   </LinkPair>
+  {@render children?.()}
 </span>

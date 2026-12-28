@@ -3,6 +3,7 @@
   import { SvelteMap } from "svelte/reactivity";
   import { innerWidth } from "svelte/reactivity/window";
   import { Checkbox } from "$lib/components/ui/checkbox";
+  import { streamerExcluded } from "../../../lib/accounts/exclusions.utils";
   import { activeValue } from "../../../lib/accounts/predictions.utils";
   import { streamerView } from "../../../lib/accounts/streamer-view.utils";
   import type { AccountSnapshotType } from "../../../lib/bindings/AccountSnapshotType";
@@ -215,6 +216,7 @@
     {/if}
   {/snippet}
   {#snippet background(s)}
+    {@const off = !s.enabled || streamerExcluded(account, s.login)}
     {@const banner = knownBanners[s.login]}
     {@const picture = channelOf(s.login)?.avatar_url}
     {#if s.login === supportChannelOf(account)}
@@ -229,14 +231,14 @@
       <span
         class={[
           "absolute inset-0 -z-10 bg-cover bg-center opacity-20 [mask-image:linear-gradient(to_right,black,transparent_75%)] dark:opacity-30",
-          !s.enabled && "grayscale",
+          off && "grayscale",
         ]}
         style:background-image="url({banner})"
         aria-hidden="true"
         data-picture-layer
       ></span>
     {:else if picture}
-      <TiledArt url={picture} kind={PictureKind.CHANNEL} grey={!s.enabled} />
+      <TiledArt url={picture} kind={PictureKind.CHANNEL} grey={off} />
     {/if}
   {/snippet}
   {#snippet row(s)}

@@ -1,7 +1,9 @@
 import type { AccountSnapshotType } from "../bindings/AccountSnapshotType";
 import type { CampaignType } from "../bindings/CampaignType";
+import { ExclusionList } from "../bindings/ExclusionList";
 import { LeftOutReason } from "../bindings/LeftOutReason";
 import type { QueueItemType } from "../bindings/QueueItemType";
+import { QueueBlock } from "../bindings/QueueBlock";
 import { QueueReason } from "../bindings/QueueReason";
 import {
   CLAIMED_VIEW,
@@ -94,6 +96,9 @@ const rowName = (row: FarmRowKind): string => strong(PLATFORM_FARM_ROWS[row].lab
 const notPinnedHint = (row: FarmRowKind | undefined): string =>
   row ? t.pin_hint_row_pinned_only({ row: rowName(row) }) : t.pin_hint_not_pinned();
 
+const onlyExcludedLive = (entry?: AccountCampaignType): boolean =>
+  entry?.queued?.blocked === QueueBlock.EXCLUDED_CHANNELS;
+
 const STATE_VIEWS: Record<CampaignState, StateViewType> = {
   [CampaignState.MINING]: MINING_VIEW,
   [CampaignState.QUEUED]: {
@@ -103,10 +108,16 @@ const STATE_VIEWS: Record<CampaignState, StateViewType> = {
     hint: () => t.badge_hint_blocked_one_at_a_time(),
   },
   [CampaignState.NO_LIVE_CHANNEL]: {
-    text: () => t.dashboard_queue_blocked_no_live_channel(),
+    text: (entry) =>
+      onlyExcludedLive(entry)
+        ? t.exclusions_channels()
+        : t.dashboard_queue_blocked_no_live_channel(),
     meaning: BadgeMeaning.ATTENTION,
     icon: IconName.RADIO,
-    hint: () => t.badge_hint_blocked_no_live(),
+    hint: (entry) =>
+      onlyExcludedLive(entry)
+        ? t.campaign_hint_live_channels_excluded()
+        : t.badge_hint_blocked_no_live(),
   },
   [CampaignState.SET_ASIDE]: {
     ...SET_ASIDE_VIEW,
@@ -148,7 +159,10 @@ const STATE_VIEWS: Record<CampaignState, StateViewType> = {
         : t.campaign_hint_ignored({ tab: strong(t.drops_tab_priorities_exclusions()) }),
   },
   [CampaignState.FILTERED]: {
-    text: () => t.campaign_state_filtered(),
+    text: (entry) =>
+      entry?.excludedBy?.list === ExclusionList.CHANNEL
+        ? t.exclusions_channels()
+        : t.campaign_state_filtered(),
     meaning: BadgeMeaning.OFF,
     icon: IconName.EYE_OFF,
     hint: (entry) =>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick, untrack, type Snippet } from "svelte";
 
+  import { streamerExcluded } from "../../../lib/accounts/exclusions.utils";
   import { BadgeMeaning } from "../../../lib/badge-meanings.constants";
   import { revealRow } from "../../../lib/state/row-lists";
   import type { AccountSnapshotType } from "../../../lib/bindings/AccountSnapshotType";
@@ -189,7 +190,8 @@
 
 {#snippet row(entry: VirtualEntryType, index: number)}
   {@const { login, channelOn, strategy, result } = entry}
-  {@const on = strategy.predictions.enabled && channelOn}
+  {@const excluded = streamerExcluded(account, login)}
+  {@const on = strategy.predictions.enabled && channelOn && !excluded}
   {@const target = { url: channelUrl(login) }}
   {@const reason = on && result?.last_skip && noBetReason(result.last_skip, login)}
   <li
@@ -232,7 +234,14 @@
                 target={{ ...target, mark: LinkMark.END }}
                 size={LinkSize.SM}
               />
-              {#if !channelOn}
+              {#if excluded}
+                <Badge
+                  text={t.streamer_excluded()}
+                  meaning={BadgeMeaning.ATTENTION}
+                  icon={IconName.OCTAGON_X}
+                  hint={t.streamer_excluded_hint()}
+                />
+              {:else if !channelOn}
                 <Badge
                   text={t.virtual_channel_off()}
                   meaning={BadgeMeaning.OFF}

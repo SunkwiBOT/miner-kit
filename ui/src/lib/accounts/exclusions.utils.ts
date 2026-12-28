@@ -1,5 +1,6 @@
 import { IGNORED_OWN_SIDE, PLATFORM_EXCLUSION_SIDES } from "../../platform/exclusions";
 import type { AccountSettingsType } from "../bindings/AccountSettingsType";
+import type { AccountSnapshotType } from "../bindings/AccountSnapshotType";
 import type { CategoryEntryType } from "../bindings/CategoryEntryType";
 import type { ExclusionSide } from "../bindings/ExclusionSide";
 import type { ExclusionSidesType } from "../bindings/ExclusionSidesType";
@@ -12,6 +13,7 @@ import type { ExcludedByType } from "../bindings/ExcludedByType";
 import { ExclusionList } from "../bindings/ExclusionList";
 import { t } from "../i18n/i18n.svelte";
 import { strong } from "../text.utils";
+import { streamerView } from "./streamer-view.utils";
 
 export type ExclusionSideKey = keyof ExclusionSidesType;
 
@@ -62,16 +64,21 @@ const mergeSides = (into: ExclusionSidesType, from: ExclusionSidesType): void =>
   }
 };
 
+// ! The lists whose entries name the sides they are on: an excluded channel is off on every one.
+export type SidedExclusionList = Exclude<ExclusionList, ExclusionList.CHANNEL>;
+
 export const EXCLUSION_LIST_LABELS: Record<ExclusionList, () => string> = {
   [ExclusionList.IGNORED]: () => t.exclusions_ignored_title(),
   [ExclusionList.CATEGORY]: () => t.exclusions_categories(),
   [ExclusionList.WORD]: () => t.exclusions_words(),
+  [ExclusionList.CHANNEL]: () => t.exclusions_channels(),
 };
 
 export const EXCLUSION_MODULES: Record<ExclusionList, string> = {
   [ExclusionList.IGNORED]: "ignored",
   [ExclusionList.CATEGORY]: "categories",
   [ExclusionList.WORD]: "words",
+  [ExclusionList.CHANNEL]: "channels",
 };
 
 export const exclusionModule = (list: ExclusionList): string =>
@@ -79,10 +86,12 @@ export const exclusionModule = (list: ExclusionList): string =>
 
 // ! « Why? » of a campaign an exclusion sets aside: which list, on which side.
 export const excludedByHint = (by: ExcludedByType): string =>
-  t.exclusions_hint_by({
-    side: strong(PLATFORM_EXCLUSION_SIDES.find((view) => view.side === by.side)?.label() ?? ""),
-    list: strong(EXCLUSION_LIST_LABELS[by.list]()),
-  });
+  by.list === ExclusionList.CHANNEL
+    ? t.campaign_hint_channels_excluded()
+    : t.exclusions_hint_by({
+        side: strong(PLATFORM_EXCLUSION_SIDES.find((view) => view.side === by.side)?.label() ?? ""),
+        list: strong(EXCLUSION_LIST_LABELS[by.list]()),
+      });
 
 export const sameWord = (a: string, b: string): boolean =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -106,6 +115,24 @@ export const ignoredCampaignEntry = (
 
 export const campaignIgnored = (exclusions: ExclusionsType, campaignId: string): boolean =>
   ignoredCampaignEntry(exclusions, campaignId) !== undefined;
+
+export const loginExcluded = (exclusions: ExclusionsType, login: string): boolean =>
+  exclusions.channels.some((channel) => channel.login === login);
+
+// ! A channel of the list, as the core tells it, its name having maybe changed since; else by its
+// id once read.
+export const streamerExcluded = (account: AccountSnapshotType, login: string): boolean => {
+  const view = streamerView(account, login);
+  const id = view?.channel?.id;
+
+  if (view?.paused_by?.list === ExclusionList.CHANNEL) {
+    return true;
+  }
+
+  return id === undefined
+    ? loginExcluded(account.settings.exclusions, login)
+    : account.settings.exclusions.channels.some((channel) => channel.id === id);
+};
 
 export const ignoredCampaignIds = (exclusions: ExclusionsType): string[] =>
   exclusions.ignored.flatMap((entry) => (entry.kind === IgnoredKind.CAMPAIGN ? [entry.id] : []));

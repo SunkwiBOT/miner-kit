@@ -45,6 +45,7 @@
   import { ROW_HOVER_CLASSES, ROW_SURFACE_CLASSES } from "../../ui/ui.constants";
   import ExclusionPicture from "./ExclusionPicture.svelte";
   import CategoryPicker from "../CategoryPicker.svelte";
+  import ExcludedChannels from "./ExcludedChannels.svelte";
   import ExclusionRemoveDialog from "./ExclusionRemoveDialog.svelte";
   import VirtualList from "../../ui/VirtualList.svelte";
 
@@ -302,6 +303,11 @@
   </Panel>
 {/snippet}
 
+{#snippet channelsPanel(fold: PanelFoldType | undefined)}<ExcludedChannels
+    {account}
+    {fold}
+  />{/snippet}
+
 <div class="flex flex-col gap-3" data-exclusion-modules={scope}>
   <p class="text-hint text-muted-foreground" data-exclusions-shared>
     <RichText text={t.exclusions_shared()} />
@@ -312,6 +318,7 @@
       moduleCell(ExclusionList.IGNORED, ignoredPanel),
       moduleCell(ExclusionList.CATEGORY, categoriesPanel),
       moduleCell(ExclusionList.WORD, wordsPanel),
+      moduleCell(ExclusionList.CHANNEL, channelsPanel),
     ]}
   />
 </div>

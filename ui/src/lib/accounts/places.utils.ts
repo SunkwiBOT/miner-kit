@@ -15,6 +15,7 @@ import { openSettingsSection } from "../state/section-spy.svelte";
 import { Page } from "../state/state.constants";
 import { linkMarker, strong, type TextLinkType } from "../text.utils";
 import type { FarmMasterKey } from "./farm.utils";
+import { streamerExcluded } from "./exclusions.utils";
 import { streamerView } from "./streamer-view.utils";
 import {
   POINTS_SWITCH,
@@ -142,6 +143,7 @@ export const placeFacts = (
   const listed = account.settings.channel_points.streamers.filter(
     (streamer) =>
       streamer.enabled &&
+      !streamerExcluded(account, streamer.login) &&
       streamer.login !== supportLogin &&
       !ownsChannel(account, streamerView(account, streamer.login)?.channel?.id),
   );

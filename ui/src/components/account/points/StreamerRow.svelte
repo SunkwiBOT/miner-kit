@@ -3,6 +3,7 @@
   import type { ChannelType } from "../../../lib/bindings/ChannelType";
   import type { StreamerSettingsType } from "../../../lib/bindings/StreamerSettingsType";
   import type { StreamerViewType } from "../../../lib/bindings/StreamerViewType";
+  import { streamerExcluded } from "../../../lib/accounts/exclusions.utils";
   import { categoryArt, categoryPageUrl } from "../../../lib/catalogue/categories.utils";
   import { isLive } from "../../../lib/channels/channels.svelte";
   import { isSynced } from "../../../lib/points/follow-sync.utils";
@@ -56,6 +57,8 @@
   let metaLine = $state<HTMLElement>();
 
   const name = $derived(channel?.display_name ?? streamer.login);
+  const excluded = $derived(streamerExcluded(account, streamer.login));
+  const off = $derived(!streamer.enabled || excluded);
   // ! The support channel's row wears the premium its points earn: a crown on its picture, the
   // « Support » badge, and the crowned bots that premium covers, each logo its site's link.
   const support = $derived(streamer.login === supportChannelOf(account));
@@ -127,11 +130,11 @@
     <div bind:offsetWidth={balanceWidth}>{@render balance(BalanceAlign.END)}</div>
   </div>
   <div
-    class={["flex min-w-0 items-center gap-3 transition", !streamer.enabled && "grayscale"]}
+    class={["flex min-w-0 items-center gap-3 transition", off && "grayscale"]}
     bind:this={content}
   >
     <LinkPair>
-      <span class={["relative inline-flex transition", !streamer.enabled && "opacity-50"]}>
+      <span class={["relative inline-flex transition", off && "opacity-50"]}>
         <LinkTwin target={{ url: channelUrl(streamer.login) }} live={isLive(streamer.login)}>
           <ChannelAvatar
             url={channel?.avatar_url}
@@ -162,7 +165,13 @@
           {#if channel?.live && channel.viewers !== undefined}<span class="text-xs">
               <ViewerCount count={channel.viewers} />
             </span>{/if}
-          {#if view?.watching}<Badge
+          {#if excluded}<Badge
+              text={t.streamer_excluded()}
+              meaning={BadgeMeaning.ATTENTION}
+              icon={IconName.OCTAGON_X}
+              hint={t.streamer_excluded_hint()}
+            />{/if}
+          {#if view?.watching && !excluded}<Badge
               text={t.streamer_watching()}
               meaning={BadgeMeaning.ACTIVE}
               icon={IconName.PLAY}
@@ -180,7 +189,7 @@
               login={streamer.login}
               {view}
             />{/each}
-          {#if view?.paused}<Badge
+          {#if view?.paused && !excluded}<Badge
               text={t.status_paused()}
               meaning={BadgeMeaning.PAUSED}
               icon={IconName.PAUSE}
@@ -241,7 +250,7 @@
   <!-- ! A platform's own block under the row (DropsAlerts' progress), across the row's whole width
        from the picture's edge, so the picture stays centred on the name and its details. -->
   {#each PLATFORM_STREAMER_FOOTERS as PlatformFooter, index (index)}
-    <div class={["transition", !streamer.enabled && "grayscale"]}>
+    <div class={["transition", off && "grayscale"]}>
       <PlatformFooter {account} login={streamer.login} {view} />
     </div>
   {/each}

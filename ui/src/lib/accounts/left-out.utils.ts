@@ -27,15 +27,18 @@ export type OpenStateSettingType = (accountId: string, entry: AccountCampaignTyp
 const openRow: OpenStateSettingType = (accountId, { row }) =>
   row ? openFarmRow(accountId, row) : openFarmRows(accountId);
 
-const openExclusions: OpenStateSettingType = (accountId, { excludedBy }) => {
+export const openExclusionList = (accountId: string, list: ExclusionList): void => {
   navigateTab(
     Page.ACCOUNT_DROPS,
     ACCOUNT_DROPS_TAB_PARAM,
     AccountDropsTab.PRIORITIES_EXCLUSIONS,
     accountId,
   );
-  void showSpotlight([exclusionModule(excludedBy?.list ?? ExclusionList.IGNORED)]);
+  void showSpotlight([exclusionModule(list)]);
 };
+
+const openExclusions: OpenStateSettingType = (accountId, { excludedBy }) =>
+  openExclusionList(accountId, excludedBy?.list ?? ExclusionList.IGNORED);
 
 // ! Each state a setting of the account decides, and the way to that setting. The others wait for
 // something no setting changes (a subscription, a date, the platform's answer).

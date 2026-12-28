@@ -9,7 +9,8 @@
   import AccountSlotsNotice from "./AccountSlotsNotice.svelte";
   import DropNow from "./DropNow.svelte";
   import SlotWatched from "./SlotWatched.svelte";
-  import type { CampaignRewards } from "./account/campaign-rewards.constants";
+  import ChannelChoice from "./account/ChannelChoice.svelte";
+  import { CampaignRewards } from "./account/campaign-rewards.constants";
   import TextLink from "./ui/TextLink.svelte";
   import CategoryName from "./ui/CategoryName.svelte";
   import LinkPair from "./ui/LinkPair.svelte";
@@ -100,16 +101,17 @@
             </span>
           </div>
         </LinkPair>
-        {#if slot.points}
-          <div class="col-start-2 @sm:col-start-auto">
+        <div class="col-start-2 flex flex-col items-start gap-1.5 @sm:col-start-auto @sm:items-end">
+          {#if slot.points}
             <PointsBalance
               login={slot.channel.login}
               balance={slot.points.balance}
               earned={slot.points.earned_session}
               align={BalanceAlign.WRAP}
             />
-          </div>
-        {/if}
+          {/if}
+          {#if rewards === CampaignRewards.LIST}<ChannelChoice {account} {slot} />{/if}
+        </div>
         <div class="col-span-full min-w-0"><SlotWatched {slot} /></div>
       </div>
     </div>

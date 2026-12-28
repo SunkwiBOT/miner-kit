@@ -7,6 +7,7 @@
   } from "../../../lib/accounts/campaign-states.utils";
   import { leftOutSetting } from "../../../lib/accounts/left-out.utils";
   import type { AccountSnapshotType } from "../../../lib/bindings/AccountSnapshotType";
+  import { ExclusionList } from "../../../lib/bindings/ExclusionList";
   import { t } from "../../../lib/i18n/i18n.svelte";
   import { IconName } from "../../../lib/icons.constants";
   import { ticker } from "../../../lib/state/ticker.svelte";
@@ -33,7 +34,9 @@
 {#snippet action()}
   {#if openSetting}
     <TextButton
-      label={t.overview_open_setting()}
+      label={entry.excludedBy?.list === ExclusionList.CHANNEL
+        ? t.exclusions_see_channels()
+        : t.overview_open_setting()}
       icon={IconName.SETTINGS}
       variant={ButtonVariant.OUTLINE}
       size={ButtonSize.SM}

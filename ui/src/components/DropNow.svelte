@@ -20,7 +20,8 @@
   import CampaignNowWhy from "./account/CampaignNowWhy.svelte";
   import CampaignRewardProgress from "./account/CampaignRewardProgress.svelte";
   import RewardRow from "./account/RewardRow.svelte";
-  import type { CampaignRewards } from "./account/campaign-rewards.constants";
+  import ChannelChoice from "./account/ChannelChoice.svelte";
+  import { CampaignRewards } from "./account/campaign-rewards.constants";
   import CategoryName from "./ui/CategoryName.svelte";
   import LinkPair from "./ui/LinkPair.svelte";
   import LinkTwin from "./ui/LinkTwin.svelte";
@@ -112,7 +113,9 @@
       </span>
     </div>
   {/if}
-  <DropStream channel={slot.channel} />
+  <DropStream channel={slot.channel}>
+    {#if rewards === CampaignRewards.LIST}<ChannelChoice {account} {slot} />{/if}
+  </DropStream>
   <div class="col-span-3 flex min-w-0 flex-col gap-1.5">
     <SlotWatched {slot} />
     {#if c}
