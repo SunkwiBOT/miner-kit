@@ -23,6 +23,11 @@ http = "1"
 rand = "0.10"
 hex = "0.4"
 png = "0.18"
+# ! The day's summary, drawn by the app itself (`src/summary`): no system font is ever read.
+resvg = { version = "0.51", default-features = false, features = ["fontdb", "raster-images"] }
+skrifa = "0.50"
+imagesize = "0.15"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 uuid = { version = "1.29", features = ["v7"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 zeroize = { version = "1", features = ["derive"] }

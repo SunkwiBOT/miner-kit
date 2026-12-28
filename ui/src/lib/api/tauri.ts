@@ -35,6 +35,9 @@ import type { NotificationPreviewResponseType } from "../bindings/NotificationPr
 import type { NotificationPreviewRequestType } from "../bindings/NotificationPreviewRequestType";
 import type { NotificationTestRequestType } from "../bindings/NotificationTestRequestType";
 import type { NotificationTestType } from "../bindings/NotificationTestType";
+import type { NotificationPreviewType } from "../bindings/NotificationPreviewType";
+import type { SummaryPreviewRequestType } from "../bindings/SummaryPreviewRequestType";
+import type { SummaryTestRequestType } from "../bindings/SummaryTestRequestType";
 import type { PredictionExportQueryType } from "../bindings/PredictionExportQueryType";
 import type { PredictionExportResponseType } from "../bindings/PredictionExportResponseType";
 import type { ProxyTestResponseType } from "../bindings/ProxyTestResponseType";
@@ -116,6 +119,14 @@ export type TauriCommandsType = PlatformTauriCommandsType & {
   [TauriCommand.PREVIEW_NOTIFICATIONS]: {
     args: { request: NotificationPreviewRequestType };
     result: NotificationPreviewResponseType;
+  };
+  [TauriCommand.PREVIEW_SUMMARY]: {
+    args: { request: SummaryPreviewRequestType };
+    result: NotificationPreviewType;
+  };
+  [TauriCommand.TEST_SUMMARY]: {
+    args: { request: SummaryTestRequestType };
+    result: NotificationTestType;
   };
   [TauriCommand.TEST_PROXY]: {
     args: { url: string; target: ProxyTestTarget };

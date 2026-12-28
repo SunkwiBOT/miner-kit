@@ -12,8 +12,7 @@
   import { t } from "../../lib/i18n/i18n.svelte";
   import { run } from "../../lib/state/session";
   import { ToastKind } from "../../lib/state/state.constants";
-  import { AUTO_TIME_ZONE } from "../../lib/time/time.constants";
-  import { deviceTimeZone } from "../../lib/time/time.svelte";
+  import { resolvedTimeZone } from "../../lib/time/time.svelte";
   import { saveGlobalSettings } from "../../lib/state/preferences.svelte";
   import { failureToast, toast } from "../../lib/state/toasts";
   import SettingsAbout from "../settings/SettingsAbout.svelte";
@@ -135,13 +134,17 @@
       );
       const proxy = draft.default_proxy.trim();
       const accountProxy = draft.account_proxy.trim();
-      const resolvedZone = draft.time_zone === AUTO_TIME_ZONE ? deviceTimeZone() : draft.time_zone;
+      const resolvedZone = resolvedTimeZone(draft.time_zone);
       const quietWindow = { ...draft.quiet_window, time_zone: resolvedZone };
+      const next = { ...current(), ...changes };
 
       if (
         await saveGlobalSettings({
-          ...current(),
-          ...changes,
+          ...next,
+          notifications: {
+            ...next.notifications,
+            summary: { ...next.notifications.summary, time_zone: resolvedZone },
+          },
           default_proxy: proxy,
           account_proxy: accountProxy,
           quiet_window: quietWindow,
@@ -150,6 +153,7 @@
         draft.default_proxy = proxy;
         draft.account_proxy = accountProxy;
         draft.quiet_window.time_zone = resolvedZone;
+        draft.notifications.summary.time_zone = resolvedZone;
         base = $state.snapshot(draft);
       }
     }

@@ -32,6 +32,8 @@ const SHARED_TAURI_COMMANDS = {
   FOLLOWS: "follows",
   TEST_NOTIFICATION: "test_notification",
   PREVIEW_NOTIFICATIONS: "preview_notifications",
+  PREVIEW_SUMMARY: "preview_summary",
+  TEST_SUMMARY: "test_summary",
   TEST_PROXY: "test_proxy",
   HISTORY: "history",
   HISTORY_PREDICTIONS: "history_predictions",

@@ -161,7 +161,7 @@ fn mentions(notices: &[Notice]) -> Vec<&Mention> {
     for notice in notices {
         let line = match &notice.layout {
             Layout::Line { line, .. } => Some(line),
-            Layout::Full => None,
+            Layout::Full | Layout::Summary { .. } => None,
         };
 
         for mention in notice
@@ -264,7 +264,7 @@ fn distinguish(embeds: &mut [Embed], notices: &[Notice]) {
     let mut titles: Vec<String> = Vec::new();
 
     for (embed, notice) in embeds.iter_mut().zip(notices) {
-        if notice.layout != Layout::Full {
+        if matches!(notice.layout, Layout::Line { .. }) {
             continue;
         }
 
@@ -409,6 +409,17 @@ pub(super) fn embed<K: RequestKind>(
                 .map(|url| EmbedMedia { url }),
             ..Embed::default()
         },
+        Layout::Summary { line, picture } => Embed {
+            author: Some(app_author(shared)),
+            title: Some(markdown(&notice.title, TITLE_MAX)),
+            description: picture.is_none().then(|| line_text(shared, notice, line)),
+            color: notice.color,
+            timestamp: Some(notice.at.to_string()),
+            image: picture.clone().map(|picture| EmbedMedia {
+                url: attach(attachments, Attachment::Summary(picture)),
+            }),
+            ..Embed::default()
+        },
     };
 
     embed.footer = footer(shared, notice, attachments);
@@ -424,7 +435,7 @@ fn footer<K: RequestKind>(
     notice: &Notice,
     attachments: &mut Vec<Attachment>,
 ) -> Option<EmbedFooter> {
-    let signature = (notice.layout != Layout::Full).then(|| heading(shared));
+    let signature = matches!(notice.layout, Layout::Line { .. }).then(|| heading(shared));
     let account = notice.account_name();
     let text = match (account, signature) {
         (Some(name), Some(signature)) => format!("{name} · {signature}"),
@@ -594,6 +605,14 @@ fn line_text<K: RequestKind>(shared: &Shared<K>, notice: &Notice, line: &Line) -
     )
 }
 
+fn app_author<K: RequestKind>(shared: &Shared<K>) -> EmbedAuthor {
+    EmbedAuthor {
+        name: clip_text(&heading(shared), AUTHOR_NAME_MAX),
+        url: Some(shared.brand.site_url.to_owned()),
+        icon_url: Some(shared.brand.logo_url.to_owned()),
+    }
+}
+
 fn full_embed<K: RequestKind>(
     shared: &Shared<K>,
     notice: &Notice,
@@ -602,11 +621,7 @@ fn full_embed<K: RequestKind>(
     let context = &notice.context;
     let language = notice.language;
     let mut embed = Embed {
-        author: Some(EmbedAuthor {
-            name: clip_text(&heading(shared), AUTHOR_NAME_MAX),
-            url: Some(shared.brand.site_url.to_owned()),
-            icon_url: Some(shared.brand.logo_url.to_owned()),
-        }),
+        author: Some(app_author(shared)),
         // ! The title links to the event's own page (a drop's game, a badge, a
         // reward campaign) when it is about one.
         title: Some(markdown(&notice.title, TITLE_MAX)),

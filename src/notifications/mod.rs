@@ -32,6 +32,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock, RwLock};
 use std::time::Duration;
 
+use base64::Engine;
+use bytes::Bytes;
 use jiff::Timestamp;
 use reqwest::header::RETRY_AFTER;
 use reqwest::multipart::Part;
@@ -51,6 +53,7 @@ use queue::Queues;
 pub const TEST_PICTURE_URL: &str = "test://logo.png";
 const TEST_SCHEME: &str = "test://";
 const TEST_PICTURE_NAME: &str = "logo.png";
+const SUMMARY_PICTURE_NAME: &str = "summary.png";
 // ! How a message names the file sent with it; the preview shows the app's logo there.
 pub const ATTACHMENT_SCHEME: &str = "attachment://";
 
@@ -60,6 +63,8 @@ pub const NTFY_TOPIC_MAX_CHARS: usize = 64;
 const AVATAR_SCALE: usize = 32;
 
 const TIMEOUT: Duration = Duration::from_secs(15);
+// ! Shorter: a route that leads nowhere is told apart from a service slow to answer.
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(8);
 // ! Under the interface's own request timeout (30 s).
 const TEST_WAIT: Duration = Duration::from_secs(20);
 
@@ -279,6 +284,9 @@ pub enum Error {
     Failed(String),
     #[error("network error: {0}")]
     Network(&'static str),
+    // ! No connection was made: nothing was sent, for sure.
+    #[error("network error: connection failed")]
+    Unreachable,
     #[error("the address points to the local network, refused on a public dashboard unless local network addresses are allowed")]
     LocalAddress,
 }
@@ -296,10 +304,13 @@ impl From<reqwest::Error> for Error {
             return Self::LocalAddress;
         }
 
+        // ! A connection too long to open is both a time-out and this.
+        if error.is_connect() {
+            return Self::Unreachable;
+        }
+
         Self::Network(if error.is_timeout() {
             "timed out"
-        } else if error.is_connect() {
-            "connection failed"
         } else {
             "request failed"
         })
@@ -390,6 +401,11 @@ pub enum Layout {
     Line {
         line: Line,
         image: bool,
+    },
+    // ! A day's summary: its picture, a PNG sent as a file where the channel takes one, else its line.
+    Summary {
+        line: Line,
+        picture: Option<Bytes>,
     },
 }
 
@@ -618,6 +634,7 @@ pub(crate) fn retry_after_header(response: &Response) -> Option<Duration> {
 pub(crate) enum Attachment {
     Held(&'static str, &'static [u8]),
     Avatar(String, Drawing),
+    Summary(Bytes),
 }
 
 impl Attachment {
@@ -631,6 +648,7 @@ impl Attachment {
         match self {
             Self::Held(name, _) => name,
             Self::Avatar(name, _) => name,
+            Self::Summary(_) => SUMMARY_PICTURE_NAME,
         }
     }
 
@@ -639,12 +657,13 @@ impl Attachment {
     }
 
     pub(crate) fn part(&self) -> Result<Part> {
-        let bytes: Cow<'static, [u8]> = match self {
-            Self::Held(_, bytes) => Cow::Borrowed(bytes),
-            Self::Avatar(_, drawing) => Cow::Owned(drawing.png(AVATAR_SCALE)),
+        let bytes = match self {
+            Self::Held(_, bytes) => Bytes::from_static(bytes),
+            Self::Avatar(_, drawing) => Bytes::from(drawing.png(AVATAR_SCALE)),
+            Self::Summary(bytes) => bytes.clone(),
         };
 
-        Part::bytes(bytes)
+        Part::stream(bytes)
             .file_name(self.name().to_owned())
             .mime_str("image/png")
             .map_err(|error| Error::failed(error.to_string()))
@@ -707,11 +726,13 @@ impl<K: RequestKind> Shared<K> {
         picture(self.brand, context)
     }
 
-    // ! A line shows its picture only when the user asked for one.
+    // ! By address. A line shows its picture only when the user asked for one.
     pub(crate) fn shown_picture<'a>(&self, notice: &'a Notice) -> Option<&'a str> {
         match &notice.layout {
             Layout::Full | Layout::Line { image: true, .. } => self.picture(&notice.context),
             Layout::Line { image: false, .. } => None,
+            // ! It has no address: a channel that takes files sends it as one.
+            Layout::Summary { .. } => None,
         }
     }
 
@@ -769,11 +790,13 @@ impl<K: RequestKind> Notifier<K> {
     ) -> Result<Self> {
         // ! A redirect would carry the message and its Authorization elsewhere: it is reported, not followed.
         let client = reqwest::Client::builder()
+            .connect_timeout(CONNECT_TIMEOUT)
             .timeout(TIMEOUT)
             .redirect(reqwest::redirect::Policy::none())
             .user_agent(app.user_agent.as_str())
             .build()?;
         let public_only = reqwest::Client::builder()
+            .connect_timeout(CONNECT_TIMEOUT)
             .timeout(TIMEOUT)
             .redirect(reqwest::redirect::Policy::none())
             .user_agent(app.user_agent.as_str())
@@ -1028,6 +1051,24 @@ impl<K: RequestKind> Notifier<K> {
                 .and_then(|footer| footer.icon_url.as_mut()),
         ) {
             icon.clone_from(&chosen.image);
+        }
+
+        // ! So does the summary's.
+        if let Layout::Summary {
+            picture: Some(picture),
+            ..
+        } = &notice.layout
+        {
+            let address = format!(
+                "data:image/png;base64,{}",
+                base64::engine::general_purpose::STANDARD.encode(picture)
+            );
+
+            if let Some(image) = discord.image.as_mut() {
+                image.url.clone_from(&address);
+            }
+
+            telegram.photo = Some(address);
         }
 
         NotificationPreview {

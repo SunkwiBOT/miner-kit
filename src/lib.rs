@@ -27,6 +27,7 @@ pub mod settings_key;
 pub mod snapshot_patch;
 pub mod sql;
 pub mod store;
+pub mod summary;
 pub mod sync;
 pub mod text;
 pub mod tz;

@@ -9,6 +9,8 @@ import type { NotificationPreviewEntryType } from "../bindings/NotificationPrevi
 import type { NotificationPreviewRequestType } from "../bindings/NotificationPreviewRequestType";
 import type { NotificationPreviewType } from "../bindings/NotificationPreviewType";
 import type { NotificationSampleType } from "../bindings/NotificationSampleType";
+import { SummaryFormat } from "../bindings/SummaryFormat";
+import type { SummaryPreviewRequestType } from "../bindings/SummaryPreviewRequestType";
 import { Language } from "../i18n/i18n.constants";
 import { DAY_MS } from "../time/time.constants";
 import { formatShortDateTime } from "../time/time.utils";
@@ -93,16 +95,41 @@ const forSamples = (
   ...previews.slice(RENDERED),
 ];
 
-export const demoPreviews = async (
-  request: NotificationPreviewRequestType,
+// ! `AUTO` is the system's language for the miner: the browser's, for the demo.
+const renderedFor = async (
+  language: string,
+  key: string,
 ): Promise<NotificationPreviewEntryType[]> => {
-  // ! `AUTO` is the system's language for the miner: the browser's, for the demo.
   const load =
-    (request.language === Language.AUTO ? navigator.languages : [request.language])
+    (language === Language.AUTO ? navigator.languages : [language])
       .flatMap((tag) => [tag, tag.split("-")[0] ?? tag])
       .map(fileOf)
       .find((found) => found !== undefined) ?? fileOf(FALLBACK_LANGUAGE);
-  const entries = load ? ((await load())[variantKey(request)] ?? []) : [];
+
+  return load ? ((await load())[key] ?? []) : [];
+};
+
+// ! The export's `summary_key`.
+export const demoSummary = async (
+  request: SummaryPreviewRequestType,
+): Promise<NotificationPreviewType> => {
+  const key =
+    request.format === SummaryFormat.PICTURE
+      ? `SUMMARY|${request.format}|${request.style}`
+      : `SUMMARY|${request.format}`;
+  const preview = (await renderedFor(request.language, key)).at(0)?.previews.at(0);
+
+  if (!preview) {
+    throw new Error(`the demo has no summary preview for ${key}`);
+  }
+
+  return withDemoMoment(preview, new Date().toISOString());
+};
+
+export const demoPreviews = async (
+  request: NotificationPreviewRequestType,
+): Promise<NotificationPreviewEntryType[]> => {
+  const entries = await renderedFor(request.language, variantKey(request));
   const moment = new Date().toISOString();
   const custom = request.format.mode === NotificationMode.CUSTOM;
 

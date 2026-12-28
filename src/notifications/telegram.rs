@@ -21,6 +21,9 @@ const NAME_MAX: usize = 64;
 const HEADING_MAX: usize = 256;
 const CATEGORY_MAX: usize = 128;
 
+// ! Stands for the summary's own file, which has no address.
+const SUMMARY_PHOTO: &str = "attachment://summary.png";
+
 const SEND_PHOTO: &str = "sendPhoto";
 const SEND_MESSAGE: &str = "sendMessage";
 
@@ -46,18 +49,27 @@ pub(super) async fn send<K: RequestKind>(
 
     let chat_id = settings.chat_id.trim();
 
-    if let Some(photo) = shared.shown_picture(notice) {
-        let caption = text(shared, notice, CAPTION_MAX);
+    if let Some(photo) = photo(shared, notice) {
+        let caption = caption(shared, notice);
         let request = shared
             .client
             .post(method(&shared.endpoints.telegram, token, SEND_PHOTO));
-        let request = match shared.test_picture(photo) {
-            Some((name, bytes)) => request.multipart(
+        let file = match &notice.layout {
+            Layout::Summary {
+                picture: Some(picture),
+                ..
+            } => Some(Attachment::Summary(picture.clone())),
+            _ => shared
+                .test_picture(photo)
+                .map(|(name, bytes)| Attachment::Held(name, bytes)),
+        };
+        let request = match file {
+            Some(file) => request.multipart(
                 Form::new()
                     .text("chat_id", chat_id.to_owned())
                     .text("caption", caption)
                     .text("parse_mode", "HTML")
-                    .part("photo", Attachment::Held(name, bytes).part()?),
+                    .part("photo", file.part()?),
             ),
             None => request.json(&json!({
                 "chat_id": chat_id,
@@ -155,16 +167,31 @@ pub struct TelegramMessage {
 }
 
 pub(super) fn message<K: RequestKind>(shared: &Shared<K>, notice: &Notice) -> TelegramMessage {
-    let photo = shared.shown_picture(notice);
-    let max = if photo.is_some() {
-        CAPTION_MAX
-    } else {
-        MESSAGE_MAX
-    };
+    let photo = photo(shared, notice);
 
     TelegramMessage {
+        text: if photo.is_some() {
+            caption(shared, notice)
+        } else {
+            text(shared, notice, MESSAGE_MAX)
+        },
         photo: photo.map(str::to_owned),
-        text: text(shared, notice, max),
+    }
+}
+
+// ! The summary's own file goes with the message: any other picture goes by its address.
+fn photo<'a, K: RequestKind>(shared: &Shared<K>, notice: &'a Notice) -> Option<&'a str> {
+    match &notice.layout {
+        Layout::Summary { picture, .. } => picture.is_some().then_some(SUMMARY_PHOTO),
+        _ => shared.shown_picture(notice),
+    }
+}
+
+// ! A summary's picture already says it all: its title alone goes under it.
+fn caption<K: RequestKind>(shared: &Shared<K>, notice: &Notice) -> String {
+    match &notice.layout {
+        Layout::Summary { .. } => format!("{}\n{}", title(notice), signature(shared)),
+        _ => text(shared, notice, CAPTION_MAX),
     }
 }
 
@@ -241,20 +268,34 @@ fn line_text<K: RequestKind>(
     clip_line(&notice.shown_line(line), max, &target)
 }
 
+// ! The title links to the event's own page (a drop's game, a badge, a
+// reward campaign) when it is about one, like the embed's title on Discord.
+fn title(notice: &Notice) -> String {
+    let title = escape_within(&notice.title, HEADING_MAX);
+
+    match notice.page_url.as_deref() {
+        Some(url) => format!("<b><a href=\"{}\">{title}</a></b>", escape(url)),
+        None => format!("<b>{title}</b>"),
+    }
+}
+
 fn text<K: RequestKind>(shared: &Shared<K>, notice: &Notice, max: usize) -> String {
-    if let Layout::Line { line, .. } = &notice.layout {
-        return line_text(shared, notice, line, max);
+    match &notice.layout {
+        Layout::Line { line, .. } => return line_text(shared, notice, line, max),
+        Layout::Summary { line, .. } => {
+            let (title, signature) = (title(notice), signature(shared));
+            let room = max - visible_units(&title) - visible_units(&signature) - 2;
+
+            return format!(
+                "{title}\n{}\n{signature}",
+                line_text(shared, notice, line, room)
+            );
+        }
+        Layout::Full => {}
     }
 
     // ! The event's sentence names its account itself: the kind follows it alone.
-    // ! The title links to the event's own page (a drop's game, a badge, a
-    // reward campaign) when it is about one, like the embed's title on Discord.
-    let title = escape_within(&notice.title, HEADING_MAX);
-    let title = match notice.page_url.as_deref() {
-        Some(url) => format!("<a href=\"{}\">{title}</a>", escape(url)),
-        None => title,
-    };
-    let mut head = format!("<b>{title}</b>\n{}", escape(&notice.label));
+    let mut head = format!("{}\n{}", title(notice), escape(&notice.label));
 
     if let Some(lead) = notice.lead.as_deref() {
         head.push_str(&format!("\n<b>{}</b>", escape_within(lead, HEADING_MAX)));

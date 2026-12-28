@@ -7,20 +7,19 @@
   import { DropReadyNotice } from "../../lib/bindings/DropReadyNotice";
   import type { NotificationTestRequestType } from "../../lib/bindings/NotificationTestRequestType";
   import { NotificationTarget } from "../../lib/bindings/NotificationTarget";
-  import { describeCode } from "../../lib/errors/errors.utils";
   import { t } from "../../lib/i18n/i18n.svelte";
   import { accountOptions, visibleAccountIds } from "../../lib/accounts/account-filter.utils";
   import { siteHost } from "../../lib/site-account/site.utils";
   import { isSignedIn } from "../../lib/site-account/site-account.utils";
   import { app } from "../../lib/state/app.svelte";
-  import { ToastKind } from "../../lib/state/state.constants";
-  import { failureToast, logsAction, toast } from "../../lib/state/toasts";
+  import { failureToast } from "../../lib/state/toasts";
   import { code, EXTENSION_MARK, linkMarker, strong } from "../../lib/text.utils";
   import { NTFY_NAME, NTFY_URL } from "../../lib/partners.constants";
   import { isServer, isTopic, randomTopic } from "../../lib/notifications/ntfy.utils";
   import { PLATFORM_SITE_EVENTS } from "../../platform/notifications";
   import { Input } from "$lib/components/ui/input";
   import BrowserNotificationsAccess from "./BrowserNotificationsAccess.svelte";
+  import DailySummary from "../notifications/DailySummary.svelte";
   import NotificationMessages from "../notifications/NotificationMessages.svelte";
   import ActionButton from "../ui/ActionButton.svelte";
   import FieldActions from "../ui/FieldActions.svelte";
@@ -42,7 +41,12 @@
   import { coreLimits } from "../../lib/state/limits";
   import { shortDuration } from "../../lib/format.utils";
   import { HOUR_MS } from "../../lib/time/time.constants";
-  import { NOTIFY_KEYS, NOTIFY_LABELS, SITE_NOTIFY_LABELS, TARGET_NAMES } from "./settings.utils";
+  import {
+    NOTIFY_KEYS,
+    NOTIFY_LABELS,
+    SITE_NOTIFY_LABELS,
+    tellNotificationTests,
+  } from "./settings.utils";
 
   type SettingsNotificationsPropsType = {
     snapshot: SnapshotType;
@@ -110,22 +114,7 @@
     testing[request.target] = true;
 
     try {
-      const result = await testNotificationTarget(request);
-      const target = TARGET_NAMES[result.target]();
-
-      if (result.problem) {
-        toast(ToastKind.ERROR, t.settings_test_failed_title(), {
-          description: t.settings_test_failed({
-            service: strong(target),
-            error: describeCode(result.problem),
-          }),
-          action: logsAction(result.problem),
-        });
-      } else {
-        toast(ToastKind.SUCCESS, t.settings_test_ok_title(), {
-          description: t.settings_test_ok({ service: strong(target) }),
-        });
-      }
+      tellNotificationTests([await testNotificationTarget(request)]);
     } catch (e: unknown) {
       failureToast(e);
     } finally {
@@ -537,6 +526,7 @@
         </details>
       </div>
     </section>
+    <DailySummary bind:draft />
     <section class="flex min-w-0 flex-col">
       <h3 class="pb-2 text-sm font-semibold">{t.settings_notifications_events()}</h3>
       {#if snapshot.accounts.length > 0}

@@ -1,11 +1,15 @@
 import type { NotificationEventsType } from "../../lib/bindings/NotificationEventsType";
 import type { SiteNotificationSettingsType } from "../../lib/bindings/SiteNotificationSettingsType";
 import { NotificationTarget } from "../../lib/bindings/NotificationTarget";
+import type { NotificationTestType } from "../../lib/bindings/NotificationTestType";
+import { describeCode } from "../../lib/errors/errors.utils";
 import { t } from "../../lib/i18n/i18n.svelte";
-import { list } from "../../lib/format.utils";
+import { list, listAll } from "../../lib/format.utils";
 import { NTFY_NAME } from "../../lib/partners.constants";
 import { coreLimits } from "../../lib/state/limits";
-import { code } from "../../lib/text.utils";
+import { ToastKind } from "../../lib/state/state.constants";
+import { logsAction, toast } from "../../lib/state/toasts";
+import { code, strong } from "../../lib/text.utils";
 import { PROXY_EXAMPLE } from "../account/account.constants";
 import {
   PLATFORM_NOTIFY_AFTER_CAMPAIGNS,
@@ -54,4 +58,30 @@ export const TARGET_NAMES: Record<NotificationTarget, () => string> = {
   [NotificationTarget.TELEGRAM]: () => t.settings_telegram(),
   [NotificationTarget.NTFY]: () => NTFY_NAME,
   [NotificationTarget.WEBHOOK]: () => t.settings_webhook(),
+};
+
+// ! The targets reached in one toast, each one that failed in its own.
+export const tellNotificationTests = (results: NotificationTestType[]): void => {
+  const name = ({ target }: NotificationTestType): string => TARGET_NAMES[target]();
+  const reached = results.filter((result) => !result.problem);
+
+  if (reached.length > 0) {
+    toast(ToastKind.SUCCESS, t.settings_test_ok_title(), {
+      description: t.settings_test_ok({
+        service: listAll(reached.map((result) => strong(name(result)))),
+      }),
+    });
+  }
+
+  for (const result of results) {
+    if (result.problem) {
+      toast(ToastKind.ERROR, t.settings_test_failed_title(), {
+        description: t.settings_test_failed({
+          service: strong(name(result)),
+          error: describeCode(result.problem),
+        }),
+        action: logsAction(result.problem),
+      });
+    }
+  }
 };

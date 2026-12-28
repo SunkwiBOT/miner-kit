@@ -10,6 +10,7 @@
   } from "../../lib/notifications/preview.utils";
   import { PREVIEW_AVATAR_URL } from "../../lib/notifications/preview.constants";
   import ExternalAnchor from "../ui/ExternalAnchor.svelte";
+  import PreviewPicture from "./PreviewPicture.svelte";
   import PreviewText from "./PreviewText.svelte";
   import {
     DISCORD_APP_TAG,
@@ -18,9 +19,13 @@
   } from "./notifications.constants";
   import { embedColor, fieldRows, previewTime } from "./notifications.utils";
 
-  type DiscordPreviewPropsType = { preview: NotificationPreviewType; locale: string };
+  type DiscordPreviewPropsType = {
+    preview: NotificationPreviewType;
+    locale: string;
+    onpicture?: (src: string) => void;
+  };
 
-  let { preview, locale }: DiscordPreviewPropsType = $props();
+  let { preview, locale, onpicture }: DiscordPreviewPropsType = $props();
 
   const embed = $derived(preview.discord);
   const thumbnail = $derived(previewImage(embed.thumbnail?.url));
@@ -48,36 +53,39 @@
 {/snippet}
 
 <!-- ! Drawn like Discord's dark client: its sizes, colours and the embed's grid, never the page's theme;
-a copy of Discord draws names as Discord does (`data-brand-exempt`). -->
+a copy of Discord draws names as Discord does (`data-brand-exempt`). On a phone the embed takes the
+whole width, under the avatar. -->
 <div
   data-brand-exempt
-  class="flex gap-4 rounded-lg bg-[#313338] px-4 py-3 [font-family:'gg_sans','Noto_Sans',Helvetica,Arial,sans-serif] text-[#dbdee1]"
+  class="@container rounded-lg bg-[#313338] py-3 [font-family:'gg_sans','Noto_Sans',Helvetica,Arial,sans-serif] text-[#dbdee1]"
 >
-  <img
-    data-picture-exempt={PictureExemption.MESSAGE_PREVIEW}
-    class="size-10 shrink-0 rounded-full object-cover"
-    src={avatar}
-    alt=""
-  />
-  <div class="min-w-0 flex-1">
-    <div class="flex flex-wrap items-center gap-x-1 leading-[1.375rem]">
-      <span class="text-base font-medium text-[#f2f3f5]">{preview.username}</span>
-      <span
-        class="rounded-[3px] bg-[#5865f2] px-[0.275rem] text-[0.625rem] leading-[0.9375rem] font-semibold text-white"
-      >
-        {DISCORD_APP_TAG}
-      </span>
-      <time class="ms-1 text-xs text-[#949ba4]">{previewTime(locale, undefined)}</time>
-    </div>
-    {#if preview.content}
-      <div class="text-base leading-[1.375rem] break-words">
-        <PreviewText segments={mentionSegments(preview.content)} linkClass="" />
+  <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 px-2 @md:px-4">
+    <img
+      data-picture-exempt={PictureExemption.MESSAGE_PREVIEW}
+      class="size-10 rounded-full object-cover @md:row-span-2"
+      src={avatar}
+      alt=""
+    />
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-x-1 leading-[1.375rem]">
+        <span class="text-base font-medium text-[#f2f3f5]">{preview.username}</span>
+        <span
+          class="rounded-[3px] bg-[#5865f2] px-[0.275rem] text-[0.625rem] leading-[0.9375rem] font-semibold text-white"
+        >
+          {DISCORD_APP_TAG}
+        </span>
+        <time class="ms-1 text-xs text-[#949ba4]">{previewTime(locale, undefined)}</time>
       </div>
-    {/if}
+      {#if preview.content}
+        <div class="text-base leading-[1.375rem] break-words">
+          <PreviewText segments={mentionSegments(preview.content)} linkClass="" />
+        </div>
+      {/if}
+    </div>
     <div
       class={cn(
-        "mt-0.5 grid max-w-[520px] rounded-[4px] border-s-4 bg-[#2b2d31] py-2 ps-3 pe-4",
-        thumbnail !== null && "grid-cols-[minmax(0,1fr)_auto]",
+        "col-span-full mt-2 grid max-w-[520px] rounded-[4px] border-s-4 bg-[#2b2d31] px-2 py-2 @md:col-span-1 @md:mt-0.5 @md:ps-3 @md:pe-4",
+        thumbnail === null ? "grid-cols-[minmax(0,1fr)]" : "grid-cols-[minmax(0,1fr)_auto]",
       )}
       style:border-inline-start-color={embedColor(embed.color)}
     >
@@ -147,11 +155,10 @@ a copy of Discord draws names as Discord does (`data-brand-exempt`). -->
         />
       {/if}
       {#if image}
-        <img
-          data-picture-exempt={PictureExemption.MESSAGE_PREVIEW}
-          class="col-span-full mt-4 max-h-[300px] max-w-full rounded-[4px] object-contain sm:max-w-[400px]"
+        <PreviewPicture
+          class="col-span-full mt-4 max-h-[300px] max-w-[min(100%,400px)] rounded-[4px] object-contain"
           src={image}
-          alt=""
+          onopen={onpicture}
         />
       {/if}
       {#if embed.footer || time}

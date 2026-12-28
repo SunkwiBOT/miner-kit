@@ -41,7 +41,7 @@ pub(crate) fn body(notice: &Notice) -> String {
 // ! `lead`: the test's own event, for a target the test is sent to.
 pub(crate) fn body_with(notice: &Notice, lead: Option<&str>) -> String {
     [
-        Some(notice.title.clone()),
+        Some(notice.title.clone()).filter(|title| *title != notice.label),
         lead.map(str::to_owned),
         notice
             .context

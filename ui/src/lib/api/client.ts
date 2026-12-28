@@ -44,6 +44,9 @@ import type { LocalApiSwitchRequestType } from "../bindings/LocalApiSwitchReques
 import type { NotificationPreviewRequestType } from "../bindings/NotificationPreviewRequestType";
 import type { NotificationTestRequestType } from "../bindings/NotificationTestRequestType";
 import type { NotificationTestType } from "../bindings/NotificationTestType";
+import type { NotificationPreviewType } from "../bindings/NotificationPreviewType";
+import type { SummaryPreviewRequestType } from "../bindings/SummaryPreviewRequestType";
+import type { SummaryTestRequestType } from "../bindings/SummaryTestRequestType";
 import type { PredictionExportQueryType } from "../bindings/PredictionExportQueryType";
 import type { PredictionExportResponseType } from "../bindings/PredictionExportResponseType";
 import type { ProxyTestRequestType } from "../bindings/ProxyTestRequestType";
@@ -146,6 +149,14 @@ const ROUTES = {
   },
   [TauriCommand.PREVIEW_NOTIFICATIONS]: {
     route: RoutesApi.NOTIFICATIONS_PREVIEW,
+    method: HttpMethod.POST,
+  },
+  [TauriCommand.PREVIEW_SUMMARY]: {
+    route: RoutesApi.NOTIFICATIONS_SUMMARY_PREVIEW,
+    method: HttpMethod.POST,
+  },
+  [TauriCommand.TEST_SUMMARY]: {
+    route: RoutesApi.NOTIFICATIONS_SUMMARY_TEST,
     method: HttpMethod.POST,
   },
   [TauriCommand.TEST_PROXY]: { route: RoutesApi.PROXY_TEST, method: HttpMethod.POST },
@@ -303,6 +314,14 @@ export const previewNotifications = async (
   request: NotificationPreviewRequestType,
 ): Promise<NotificationPreviewEntryType[]> =>
   (await transport(TauriCommand.PREVIEW_NOTIFICATIONS, { data: request }, { request })).previews;
+
+export const previewSummary = async (
+  request: SummaryPreviewRequestType,
+): Promise<NotificationPreviewType> =>
+  transport(TauriCommand.PREVIEW_SUMMARY, { data: request }, { request });
+
+export const testSummary = async (request: SummaryTestRequestType): Promise<NotificationTestType> =>
+  transport(TauriCommand.TEST_SUMMARY, { data: request }, { request });
 
 export const testProxy = async (
   url: string,

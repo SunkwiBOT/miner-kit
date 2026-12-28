@@ -184,7 +184,9 @@ pub(super) fn message<K: RequestKind>(shared: &Shared<K>, notice: &Notice) -> Nt
             )
             .0
         }
-        Layout::Line { line, .. } => {
+        // ! The day in words: a file sent there is gone after a few hours, and a server of the
+        // user's can refuse it.
+        Layout::Line { line, .. } | Layout::Summary { line, .. } => {
             let target = NtfyLine {
                 context: &notice.context,
             };

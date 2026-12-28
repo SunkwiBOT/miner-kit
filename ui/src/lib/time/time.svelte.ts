@@ -7,6 +7,10 @@ type TimePreferencesType = { zone: string; dateFormat: DateFormat; clockFormat: 
 
 export const deviceTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+// ! The zone a saved hour is counted in: the server cannot tell the device's own.
+export const resolvedTimeZone = (chosen: string): string =>
+  chosen === AUTO_TIME_ZONE ? deviceTimeZone() : chosen;
+
 const isKnownZone = (zone: string): boolean => {
   try {
     new Intl.DateTimeFormat("en", { timeZone: zone });
