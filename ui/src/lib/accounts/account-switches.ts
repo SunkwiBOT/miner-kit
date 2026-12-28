@@ -22,6 +22,18 @@ export type AccountSwitchType = {
   under?: (settings: AccountSettingsType) => boolean;
 };
 
+// ! Also beside « Then, order by » on the farm order.
+export const rescueSwitch = (): AccountSwitchType => ({
+  key: "rescue_ending",
+  field: AccountField.RESCUE_ENDING,
+  title: () => t.account_drops_rescue_ending(),
+  hint: () => t.drops_rescue_hint(),
+  on: (settings) => settings.farm.rescue_ending,
+  set: (settings, on) => {
+    settings.farm.rescue_ending = on;
+  },
+});
+
 // ! Functions, not module-scope constants, as `farmSwitches`.
 export const dropsSwitches = (): AccountSwitchType[] => [
   {
@@ -44,6 +56,7 @@ export const dropsSwitches = (): AccountSwitchType[] => [
       settings.farm.skip_unfinishable = on;
     },
   },
+  rescueSwitch(),
   {
     key: "streamers_first",
     field: AccountField.STREAMERS_FIRST,

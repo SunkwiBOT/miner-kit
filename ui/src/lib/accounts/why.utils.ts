@@ -6,15 +6,18 @@ import {
   type CampaignStateViewType,
   followedChannelView,
   queueReasonView,
+  rescuedView,
 } from "./campaign-states.utils";
 
 // ! What the « Why? » of a row says: the reasons that chose it, then what delays it.
 export type WhyType = { reasons: CampaignStateViewType[]; delays: CampaignStateViewType[] };
 
-// ! A queued campaign: the farm list's row that ranks it, what chose the channel it is
-// watched on, then its block (set aside, no live channel…), as the queue itself says them.
+// ! A queued campaign: what puts it ahead of its turn, the farm list's row that ranks it, what
+// chose the channel it is watched on, then its block (set aside, no live
+// channel…), as the queue itself says them.
 export const queueWhy = (item: QueueItemType, block: CampaignStateViewType | null): WhyType => ({
   reasons: [
+    ...(item.rescued ? [rescuedView()] : []),
     queueReasonView(item.reason),
     ...(item.followed_channel ? [followedChannelView()] : []),
   ],

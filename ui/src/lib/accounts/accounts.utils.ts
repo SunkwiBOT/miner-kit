@@ -279,6 +279,10 @@ const SHARED_QUEUE_BLOCKS = {
     label: () => t.dashboard_queue_blocked_one_campaign_at_a_time(),
     hint: () => t.badge_hint_blocked_one_at_a_time(),
   },
+  [QueueBlock.RESCUE_FIRST]: {
+    label: () => t.dashboard_queue_blocked_rescue_first(),
+    hint: () => t.badge_hint_blocked_rescue_first(),
+  },
   [QueueBlock.SET_ASIDE]: {
     label: (item, now) => setAsideLabel(item.set_aside_until, now),
     hint: (item) =>

@@ -59,6 +59,7 @@ export const QUEUE_BLOCK_STATES: Record<QueueBlock, CampaignState> = {
   [QueueBlock.NO_LIVE_CHANNEL]: CampaignState.NO_LIVE_CHANNEL,
   [QueueBlock.EXCLUDED_CHANNELS]: CampaignState.NO_LIVE_CHANNEL,
   [QueueBlock.ONE_CAMPAIGN_AT_A_TIME]: CampaignState.QUEUED,
+  [QueueBlock.RESCUE_FIRST]: CampaignState.QUEUED,
   [QueueBlock.SET_ASIDE]: CampaignState.SET_ASIDE,
   // ! `SlotsMode.SINGLE_CHANNEL` with channel points first: the single slot farms points this
   // time, same visual treatment as a campaign waiting its turn.

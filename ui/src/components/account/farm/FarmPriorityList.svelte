@@ -6,6 +6,7 @@
     setFarmSwitch,
     setFarmRowChoice,
     setFarmSort,
+    saveSwitch,
   } from "../../../lib/accounts/farm-edits";
   import {
     farmRowPaused,
@@ -15,6 +16,7 @@
     farmRowChoice,
     FarmRowChoice,
   } from "../../../lib/accounts/farm.utils";
+  import { rescueSwitch } from "../../../lib/accounts/account-switches";
   import { campaignSwitches, openCampaignMaster } from "../../../lib/accounts/farm-switches";
   import { PLATFORM_FARM_MASTERS, PLATFORM_FARM_ROWS } from "../../../platform/farm";
   import { PLATFORM_FARM_ROW_EXTRAS } from "../../../platform/farm-extras";
@@ -60,6 +62,8 @@
       description: t.farm_sort_lowest_remaining_hint(),
     },
   ]);
+
+  const rescue = rescueSwitch();
 
   // ! A row every master it depends on stops is disabled whole, its switch too; its grip and
   // arrows still move it, and it keeps its own state for when a master comes back on.
@@ -267,6 +271,16 @@
           options={SORTS}
         />
       </span>
+      <div class="border-t" data-farm-rescue data-spotlight-item>
+        <Setting
+          title={rescue.title()}
+          description={rescue.hint()}
+          checked={rescue.on(account.settings)}
+          disabled={false}
+          onchange={(on) =>
+            void saveSwitch(account, rescue.title(), on, (settings) => rescue.set(settings, on))}
+        />
+      </div>
     </div>
   </div>
 </Panel>

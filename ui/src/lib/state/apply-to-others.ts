@@ -8,6 +8,7 @@ export const ACCOUNT_FIELDS_TO_OTHERS: Record<AccountField, ApplyToOthers> = {
   [AccountField.PROXY]: ApplyToOthers.OWN_DATA,
   [AccountField.AUTO_CLAIM]: ApplyToOthers.BEHAVIOUR,
   [AccountField.SKIP_UNFINISHABLE]: ApplyToOthers.BEHAVIOUR,
+  [AccountField.RESCUE_ENDING]: ApplyToOthers.BEHAVIOUR,
   [AccountField.BONUS_CHESTS]: ApplyToOthers.BEHAVIOUR,
   [AccountField.STREAMERS_FIRST]: ApplyToOthers.BEHAVIOUR,
   [AccountField.FOLLOWED_FIRST]: ApplyToOthers.BEHAVIOUR,

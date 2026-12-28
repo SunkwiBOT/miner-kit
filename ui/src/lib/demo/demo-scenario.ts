@@ -17,6 +17,8 @@ export enum DemoScenario {
   ACCOUNT_ERROR = "account-error",
   // ! The account also runs on another installation: its banner, its mark in the sidebar.
   ACCOUNT_ELSEWHERE = "account-elsewhere",
+  // ! A campaign about to be missed, farmed ahead of the ones above it.
+  CAMPAIGN_RESCUED = "campaign-rescued",
   NOTIFICATIONS_DENIED = "notifications-denied",
   NOTIFICATIONS_INSECURE = "notifications-insecure",
   MINER_OFFLINE = "miner-offline",
@@ -36,6 +38,7 @@ export const DEMO_SCENARIO_PAGES: Record<DemoScenario, Page> = {
   [DemoScenario.ACCOUNT_LINK]: Page.ACCOUNT_DROPS,
   [DemoScenario.ACCOUNT_ERROR]: Page.ACCOUNT,
   [DemoScenario.ACCOUNT_ELSEWHERE]: Page.ACCOUNT,
+  [DemoScenario.CAMPAIGN_RESCUED]: Page.ACCOUNT_DROPS,
   [DemoScenario.NOTIFICATIONS_DENIED]: Page.SETTINGS,
   [DemoScenario.NOTIFICATIONS_INSECURE]: Page.SETTINGS,
   [DemoScenario.MINER_OFFLINE]: Page.HOME,
