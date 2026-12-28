@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { accountName } from "../../lib/accounts/account-name";
+  import { accountName, accountPicture } from "../../lib/accounts/account-name";
   import {
     SETTINGS_PARTS,
     settingsFile,
@@ -98,7 +98,7 @@
       items={all.map((a) => ({
         value: a.id,
         label: accountName(a),
-        image: a.avatar_url,
+        image: accountPicture(a),
         hint: "",
         channel: null,
       }))}

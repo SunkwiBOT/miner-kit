@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { accountName } from "../../lib/accounts/account-name";
+  import { accountName, accountPicture } from "../../lib/accounts/account-name";
   import { untrack } from "svelte";
 
   import { t } from "../../lib/i18n/i18n.svelte";
@@ -31,7 +31,7 @@
       .map((a) => ({
         value: a.id,
         label: accountName(a),
-        image: a.avatar_url,
+        image: accountPicture(a),
         hint: applicableAtOpen.get(a.id) ? "" : t.bulk_nothing_to_change(),
         channel: null,
         disabled: !applicableAtOpen.get(a.id),

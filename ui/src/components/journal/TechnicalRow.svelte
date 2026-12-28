@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { accountName } from "../../lib/accounts/account-name";
+  import { accountName, accountPicture } from "../../lib/accounts/account-name";
   import { TableCell, TableRow } from "$lib/components/ui/table";
   import { cn } from "$lib/utils";
   import Value from "../ui/Value.svelte";
@@ -102,7 +102,11 @@
           INLINE_PICTURE_GAP_CLASSES,
         )}
       >
-        <Avatar url={owner?.avatar_url} name={shownAccount ?? ""} size={AvatarSize.XS} />
+        <Avatar
+          url={owner && accountPicture(owner)}
+          name={shownAccount ?? ""}
+          size={AvatarSize.XS}
+        />
         <span class="truncate font-semibold">{shownAccount}</span>
       </span>
     {/snippet}

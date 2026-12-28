@@ -37,6 +37,7 @@ import GlobeIcon from "@lucide/svelte/icons/globe";
 import GripVerticalIcon from "@lucide/svelte/icons/grip-vertical";
 import HourglassIcon from "@lucide/svelte/icons/hourglass";
 import HouseIcon from "@lucide/svelte/icons/house";
+import ImageIcon from "@lucide/svelte/icons/image";
 import InfinityIcon from "@lucide/svelte/icons/infinity";
 import InfoIcon from "@lucide/svelte/icons/info";
 import ItalicIcon from "@lucide/svelte/icons/italic";
@@ -70,6 +71,7 @@ import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 import RotateCwIcon from "@lucide/svelte/icons/rotate-cw";
 import SearchIcon from "@lucide/svelte/icons/search";
 import SettingsIcon from "@lucide/svelte/icons/settings";
+import ShuffleIcon from "@lucide/svelte/icons/shuffle";
 import SmilePlusIcon from "@lucide/svelte/icons/smile-plus";
 import SquareCodeIcon from "@lucide/svelte/icons/square-code";
 import StarIcon from "@lucide/svelte/icons/star";
@@ -183,6 +185,8 @@ export const ICONS: Record<IconName, LucideIconType | IconDrawingType> = {
   [IconName.RIGHT]: ChevronRightIcon,
   [IconName.UPLOAD]: UploadIcon,
   [IconName.EDIT]: PencilIcon,
+  [IconName.IMAGE]: ImageIcon,
+  [IconName.SHUFFLE]: ShuffleIcon,
   [IconName.WEBHOOK]: WebhookIcon,
   [IconName.IMPORT]: DownloadIcon,
   [IconName.LIST_ORDERED]: ListOrderedIcon,

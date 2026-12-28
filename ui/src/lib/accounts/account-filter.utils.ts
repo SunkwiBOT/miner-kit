@@ -1,5 +1,5 @@
 import type { AccountSnapshotType } from "../bindings/AccountSnapshotType";
-import { accountName, accountNames } from "./account-name";
+import { accountName, accountNames, accountPicture } from "./account-name";
 import { RouteParam } from "../state/routes.constants";
 import type { FilterGroupType } from "../state/tabs.utils";
 
@@ -20,7 +20,7 @@ export const accountOptions = (accounts: AccountSnapshotType[]) =>
   accounts.map((a) => ({
     value: a.id,
     label: accountName(a),
-    image: a.avatar_url,
+    image: accountPicture(a),
     names: accountNames(a),
   }));
 

@@ -80,6 +80,7 @@ export enum AvatarSize {
   SM = "SM",
   MD = "MD",
   LG = "LG",
+  XL = "XL",
 }
 
 export const AVATAR_CLASSES: Record<AvatarSize, string> = {
@@ -89,6 +90,7 @@ export const AVATAR_CLASSES: Record<AvatarSize, string> = {
   [AvatarSize.SM]: "size-6.5 text-initial-sm",
   [AvatarSize.MD]: "size-8 text-xs",
   [AvatarSize.LG]: "size-11 text-base",
+  [AvatarSize.XL]: "size-24 text-3xl",
 };
 
 export type StackedAvatarSize = AvatarSize.XS | AvatarSize.SM;

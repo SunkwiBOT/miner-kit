@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
 
   import { Input } from "$lib/components/ui/input";
+  import { accountPicture } from "../../lib/accounts/account-name";
   import type { AccountSnapshotType } from "../../lib/bindings/AccountSnapshotType";
   import { CommandName } from "../../lib/bindings/CommandName";
   import { t } from "../../lib/i18n/i18n.svelte";
@@ -29,7 +30,11 @@
   const uid = $props.id();
   const max = $derived(coreLimits().nickname_max_length);
   const saved = $derived(account.nickname ?? "");
-  const real = $derived({ name: account.display_name, avatar: account.avatar_url, channel: null });
+  const real = $derived({
+    name: account.display_name,
+    avatar: accountPicture(account),
+    channel: null,
+  });
 
   let value = $state("");
   let saving = $state(false);

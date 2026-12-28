@@ -286,6 +286,7 @@ export const notificationSamples = (
       account_id: account?.id,
       account_name: account && accountName(account),
       account_avatar: account?.avatar_url,
+      account_chosen_avatar: account?.chosen_avatar,
       channel: channel?.login,
       channel_name: channel?.display_name,
       avatar: channel?.avatar_url,

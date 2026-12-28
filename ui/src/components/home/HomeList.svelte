@@ -91,8 +91,8 @@
           aria-hidden="true"
           data-home-account-size
         >
-          <!-- ! With the pencil's room beside the name while it shows. -->
-          <span class={["text-base font-semibold", editing && "pr-8"]}>{accountName(a)}</span>
+          <!-- ! With its buttons' room beside the name while they show. -->
+          <span class={["text-base font-semibold", editing && "pr-16"]}>{accountName(a)}</span>
           {#if a.nickname}<span class="text-hint">{a.display_name}</span>{/if}
           {#each switchedMinerGroups(a.settings) as kinds (kinds.join())}
             <Badge

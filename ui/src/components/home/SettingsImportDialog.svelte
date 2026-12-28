@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { accountName } from "../../lib/accounts/account-name";
+  import { accountName, accountPicture } from "../../lib/accounts/account-name";
   import { app } from "../../lib/state/app.svelte";
   import {
     planSettingsImport,
@@ -149,7 +149,7 @@
         items={rows.map((row) => ({
           value: row.account.id,
           label: accountName(row.account),
-          image: row.account.avatar_url,
+          image: accountPicture(row.account),
           hint: row.changes
             ? t.home_import_from({ account: strong(row.source) })
             : t.bulk_nothing_to_change(),

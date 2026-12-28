@@ -74,6 +74,8 @@ export enum IconName {
   RIGHT = "RIGHT",
   UPLOAD = "UPLOAD",
   EDIT = "EDIT",
+  IMAGE = "IMAGE",
+  SHUFFLE = "SHUFFLE",
   DISCORD = "DISCORD",
   TOPGG = "TOPGG",
   TELEGRAM = "TELEGRAM",

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { accountName } from "../../lib/accounts/account-name";
+  import { accountName, accountPicture } from "../../lib/accounts/account-name";
   import type { AccountSnapshotType } from "../../lib/bindings/AccountSnapshotType";
   import { number, peopleMarkers } from "../../lib/format.utils";
   import { t } from "../../lib/i18n/i18n.svelte";
@@ -62,7 +62,7 @@
         })}
         people={accounts.map((a) => ({
           name: accountName(a),
-          avatar: a.avatar_url,
+          avatar: accountPicture(a),
           channel: null,
         }))}
       />

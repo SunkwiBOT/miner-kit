@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { accountName } from "../../lib/accounts/account-name";
+  import { accountName, accountPicture } from "../../lib/accounts/account-name";
   import type { Snippet } from "svelte";
 
   import TextButton from "../ui/TextButton.svelte";
@@ -266,7 +266,7 @@ browser compares all it paints after them with each one, on every frame of a scr
             >
               <span></span>
             </span>
-            <Avatar url={a.avatar_url} name={accountName(a)} size={AvatarSize.SM} />
+            <Avatar url={accountPicture(a)} name={accountName(a)} size={AvatarSize.SM} />
             <span class={rail ? "sr-only" : "truncate"}>{accountName(a)}</span>
             <span
               class={rail

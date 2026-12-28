@@ -32,10 +32,12 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use reqwest::header::RETRY_AFTER;
+use reqwest::multipart::Part;
 use reqwest::{Response, StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::chosen_avatar::{ChosenAvatar, Drawing};
 use crate::local_api::webhooks::PublicOnlyResolver;
 use crate::requests::{RequestKind, RequestLog};
 use crate::sync::{read_locked, write_locked};
@@ -46,6 +48,8 @@ use queue::Queues;
 pub const TEST_PICTURE_URL: &str = "test://logo.png";
 const TEST_SCHEME: &str = "test://";
 const TEST_PICTURE_NAME: &str = "logo.png";
+// ! An account's chosen picture as a file: 160 px a side.
+const AVATAR_SCALE: usize = 32;
 // ! How a message names the file sent with it; the preview shows the app's logo there.
 pub const ATTACHMENT_SCHEME: &str = "attachment://";
 
@@ -272,6 +276,8 @@ pub type Result<T, E = Error> = std::result::Result<T, E>;
 pub struct Context {
     pub account_name: Option<String>,
     pub account_avatar: Option<String>,
+    // ! The picture the user drew for the account, shown for the platform's.
+    pub account_chosen_avatar: Option<ChosenAvatar>,
     pub channel: Option<String>,
     pub channel_name: Option<String>,
     pub category: Option<String>,
@@ -438,6 +444,8 @@ pub struct NotificationSample {
     #[cfg_attr(feature = "ts", ts(optional))]
     pub account_avatar: Option<String>,
     #[cfg_attr(feature = "ts", ts(optional))]
+    pub account_chosen_avatar: Option<ChosenAvatar>,
+    #[cfg_attr(feature = "ts", ts(optional))]
     pub channel: Option<String>,
     #[cfg_attr(feature = "ts", ts(optional))]
     pub channel_name: Option<String>,
@@ -476,6 +484,7 @@ impl NotificationSample {
         account_id: None,
         account_name: None,
         account_avatar: None,
+        account_chosen_avatar: None,
         channel: None,
         channel_name: None,
         avatar: None,
@@ -562,6 +571,45 @@ pub(crate) fn retry_after_header(response: &Response) -> Option<Duration> {
         .get(RETRY_AFTER)
         .and_then(|value| value.to_str().ok())
         .and_then(seconds)
+}
+
+// ! A picture the app holds or draws, sent as a file with a message that names it by its address:
+// two alike are sent once.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Attachment {
+    Held(&'static str, &'static [u8]),
+    Avatar(String, Drawing),
+}
+
+impl Attachment {
+    pub(crate) fn avatar(chosen: &ChosenAvatar) -> Option<Self> {
+        let drawing = Drawing::new(&chosen.seed).ok()?;
+
+        Some(Self::Avatar(format!("{}.png", chosen.seed), drawing))
+    }
+
+    fn name(&self) -> &str {
+        match self {
+            Self::Held(name, _) => name,
+            Self::Avatar(name, _) => name,
+        }
+    }
+
+    pub(crate) fn address(&self) -> String {
+        format!("{ATTACHMENT_SCHEME}{}", self.name())
+    }
+
+    pub(crate) fn part(&self) -> Result<Part> {
+        let bytes: Cow<'static, [u8]> = match self {
+            Self::Held(_, bytes) => Cow::Borrowed(bytes),
+            Self::Avatar(_, drawing) => Cow::Owned(drawing.png(AVATAR_SCALE)),
+        };
+
+        Part::bytes(bytes)
+            .file_name(self.name().to_owned())
+            .mime_str("image/png")
+            .map_err(|error| Error::failed(error.to_string()))
+    }
 }
 
 pub(crate) struct Shared<K: RequestKind> {
@@ -862,7 +910,7 @@ impl<K: RequestKind> Notifier<K> {
         }
 
         let author = discord::author(shared, Some(notice), identity);
-        let mut discord = discord::embed(shared, notice, &mut None);
+        let mut discord = discord::embed(shared, notice, &mut Vec::new());
 
         if let Some(icon) = discord
             .author
@@ -871,6 +919,17 @@ impl<K: RequestKind> Notifier<K> {
             .filter(|url| url.as_str() == shared.brand.logo_url)
         {
             *icon = format!("{ATTACHMENT_SCHEME}{TEST_PICTURE_NAME}");
+        }
+
+        // ! Sent as a file, the chosen picture shows here as itself.
+        if let (Some(chosen), Some(icon)) = (
+            &notice.context.account_chosen_avatar,
+            discord
+                .footer
+                .as_mut()
+                .and_then(|footer| footer.icon_url.as_mut()),
+        ) {
+            icon.clone_from(&chosen.image);
         }
 
         NotificationPreview {

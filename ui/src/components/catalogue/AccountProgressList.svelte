@@ -1,5 +1,5 @@
 <script lang="ts" generics="T extends AccountProgressType">
-  import { accountName, accountNames } from "../../lib/accounts/account-name";
+  import { accountName, accountNames, accountPicture } from "../../lib/accounts/account-name";
   import type { Snippet } from "svelte";
 
   import {
@@ -89,7 +89,7 @@
       {@const badge = PROGRESS_BADGES[entry.state]}
       <li class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 px-2.5 py-2">
         <Avatar
-          url={entry.account.avatar_url}
+          url={accountPicture(entry.account)}
           name={accountName(entry.account)}
           size={AvatarSize.XS}
         />

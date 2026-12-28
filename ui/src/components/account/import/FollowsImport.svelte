@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { accountName } from "../../../lib/accounts/account-name";
   import { fromChannels, type ImportCandidateType } from "../../../lib/accounts/import.svelte";
   import { fetchFollows } from "../../../lib/api/client";
   import type { AccountSnapshotType } from "../../../lib/bindings/AccountSnapshotType";
@@ -7,7 +6,7 @@
   import { rememberChannels } from "../../../lib/channels/channels.svelte";
   import { describeError } from "../../../lib/errors/errors.utils";
   import { t } from "../../../lib/i18n/i18n.svelte";
-  import { personMarker } from "../../../lib/text.utils";
+  import { accountPerson, personMarker } from "../../../lib/text.utils";
   import ActionButton from "../../ui/ActionButton.svelte";
   import RichText from "../../ui/RichText.svelte";
   import { ButtonSize, ButtonType, ButtonVariant } from "../../ui/button.constants";
@@ -54,7 +53,7 @@
     <span class="text-hint text-muted-foreground">
       <RichText
         text={t.import_follows_hint({ account: personMarker(0) })}
-        people={[{ name: accountName(target), avatar: target.avatar_url, channel: null }]}
+        people={[accountPerson(target)]}
       />
     </span>
     <ActionButton

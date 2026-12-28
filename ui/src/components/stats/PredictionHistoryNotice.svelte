@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { accountName } from "../../lib/accounts/account-name";
   import { farmsPoints } from "../../lib/accounts/farm-switches";
   import { recordPredictions } from "../../lib/accounts/prediction-history";
   import { NoticeKey } from "../../lib/bindings/NoticeKey";
@@ -9,7 +8,7 @@
   import { AccountSettingRow, AccountSettingsSection } from "../../lib/state/routes.constants";
   import { openSetting } from "../../lib/state/section-spy.svelte";
   import { Page } from "../../lib/state/state.constants";
-  import { linkMarker, type TextLinkType, type TextPersonType } from "../../lib/text.utils";
+  import { accountPerson, linkMarker, type TextLinkType } from "../../lib/text.utils";
   import DismissibleNotice from "../ui/DismissibleNotice.svelte";
   import TurnOnButton from "../ui/TurnOnButton.svelte";
   import { NoticeTone } from "../ui/ui.constants";
@@ -48,13 +47,7 @@
         ),
     },
   ]);
-  const people = $derived<TextPersonType[]>(
-    named.map((account) => ({
-      name: accountName(account),
-      avatar: account.avatar_url,
-      channel: null,
-    })),
-  );
+  const people = $derived(named.map(accountPerson));
 </script>
 
 {#if named.length > 0}

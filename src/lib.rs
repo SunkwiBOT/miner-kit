@@ -1,4 +1,5 @@
 pub mod account;
+pub mod chosen_avatar;
 pub mod clock;
 #[cfg(feature = "tauri")]
 pub mod desktop;

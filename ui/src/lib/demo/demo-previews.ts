@@ -78,13 +78,17 @@ const forSamples = (
     );
     const rendered = previews[at >= 0 && at < RENDERED ? at : index % RENDERED];
 
-    if (!sample.account_avatar) {
+    const { account_avatar: platform, account_chosen_avatar: chosen } = sample;
+    const picture = chosen?.image ?? platform;
+
+    if (!picture) {
       return rendered;
     }
 
-    const preview = signedBy(rendered, sample.account_avatar);
+    const preview = signedBy(rendered, picture);
 
-    return identity ? { ...preview, avatar: sample.account_avatar } : preview;
+    // ! As the miner's: a chosen picture has no address Discord could show the sender with.
+    return identity ? { ...preview, avatar: chosen ? undefined : platform } : preview;
   }),
   ...previews.slice(RENDERED),
 ];

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { accountName } from "../../lib/accounts/account-name";
+  import { accountName, accountPicture } from "../../lib/accounts/account-name";
   import type { Snippet } from "svelte";
 
   import { SetupEnd, SetupSource, SetupStep } from "../../lib/accounts/accounts.constants";
@@ -25,7 +25,7 @@
   import { account as accountOf, app } from "../../lib/state/app.svelte";
   import { ToastKind } from "../../lib/state/state.constants";
   import { toast } from "../../lib/state/toasts";
-  import { personMarker, strong, withoutLinks } from "../../lib/text.utils";
+  import { accountPerson, personMarker, strong, withoutLinks } from "../../lib/text.utils";
   import AvatarStack from "../ui/AvatarStack.svelte";
   import { AvatarSize } from "../ui/picture.constants";
   import FormField from "../ui/FormField.svelte";
@@ -145,7 +145,7 @@
     ...others.map((a) => ({
       value: a.id,
       label: t.login_setup_copy_from({ account: accountName(a) }),
-      image: a.avatar_url,
+      image: accountPicture(a),
     })),
     ...(customized ? [{ value: SetupSource.CUSTOM, label: t.login_setup_custom() }] : []),
   ]);
@@ -289,15 +289,13 @@
       {#if accounts.length === 1}
         <RichText
           text={t.login_setup_for({ account: personMarker(0) })}
-          people={[
-            { name: accountName(accounts[0]), avatar: accounts[0].avatar_url, channel: null },
-          ]}
+          people={[accountPerson(accounts[0])]}
         />
       {:else}
         <AvatarStack
           people={accounts.slice(0, 5).map((subject) => ({
             key: subject.id,
-            url: subject.avatar_url,
+            url: accountPicture(subject),
             name: accountName(subject),
           }))}
           size={AvatarSize.SM}

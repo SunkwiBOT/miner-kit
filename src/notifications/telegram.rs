@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use reqwest::multipart::{Form, Part};
+use reqwest::multipart::Form;
 use reqwest::{Response, StatusCode};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -9,8 +9,8 @@ use url::Url;
 use super::clip::{clip, clip_line, LineTarget};
 use super::format::{Line, Mark, Mention, Style};
 use super::{
-    channel_name, retry_after_header, seconds, Answer, Context, Error, Layout, Notice, Result,
-    Shared, TelegramSettings,
+    channel_name, retry_after_header, seconds, Answer, Attachment, Context, Error, Layout, Notice,
+    Result, Shared, TelegramSettings,
 };
 use crate::requests::RequestKind;
 
@@ -52,20 +52,13 @@ pub(super) async fn send<K: RequestKind>(
             .client
             .post(method(&shared.endpoints.telegram, token, SEND_PHOTO));
         let request = match shared.test_picture(photo) {
-            Some((name, bytes)) => {
-                let part = Part::bytes(bytes)
-                    .file_name(name)
-                    .mime_str("image/png")
-                    .map_err(|e| Error::failed(e.to_string()))?;
-
-                request.multipart(
-                    Form::new()
-                        .text("chat_id", chat_id.to_owned())
-                        .text("caption", caption)
-                        .text("parse_mode", "HTML")
-                        .part("photo", part),
-                )
-            }
+            Some((name, bytes)) => request.multipart(
+                Form::new()
+                    .text("chat_id", chat_id.to_owned())
+                    .text("caption", caption)
+                    .text("parse_mode", "HTML")
+                    .part("photo", Attachment::Held(name, bytes).part()?),
+            ),
             None => request.json(&json!({
                 "chat_id": chat_id,
                 "photo": photo,

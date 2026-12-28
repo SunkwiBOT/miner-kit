@@ -5,6 +5,7 @@
   import type { JournalPredictionType } from "../lib/bindings/JournalPredictionType";
   import type { MinerEventType } from "../lib/bindings/MinerEventType";
   import { journalView } from "../lib/journal/journal-view.utils";
+  import { accountPicture } from "../lib/accounts/account-name";
   import { eventNamesAccount } from "../lib/events/event-text.utils";
   import { EVENT_ICONS, EVENT_MEANINGS } from "../lib/events/events.constants";
   import { eventIcon } from "../lib/events/events.utils";
@@ -44,7 +45,7 @@
   const where = $derived.by((): { text: string; people: TextPersonType[] } | null => {
     const account: TextPersonType | null =
       showAccount && event.account_id && !eventNamesAccount(event)
-        ? { name: accountName, avatar: owner?.avatar_url, channel: null }
+        ? { name: accountName, avatar: owner && accountPicture(owner), channel: null }
         : null;
     const channel: TextPersonType | null = login
       ? { name: event.context.channel_name ?? login, avatar: event.context.avatar, channel: login }
@@ -123,7 +124,11 @@
                   INLINE_PICTURE_GAP_CLASSES,
                 )}
               >
-                <Avatar url={owner?.avatar_url} name={accountName} size={AvatarSize.XS} />
+                <Avatar
+                  url={owner && accountPicture(owner)}
+                  name={accountName}
+                  size={AvatarSize.XS}
+                />
                 <span class="truncate font-semibold">{accountName}</span>
               </span>
             {/snippet}

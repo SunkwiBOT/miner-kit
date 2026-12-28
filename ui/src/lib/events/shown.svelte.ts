@@ -1,4 +1,4 @@
-import { accountName } from "../accounts/account-name";
+import { accountName, accountPicture } from "../accounts/account-name";
 import type { AccountSnapshotType } from "../bindings/AccountSnapshotType";
 import type { CampaignType } from "../bindings/CampaignType";
 import type { ChannelType } from "../bindings/ChannelType";
@@ -61,11 +61,13 @@ export const shownEvent = (event: MinerEventType): MinerEventType => {
   const context = { ...event.context };
   const owner = app.snapshot ? indexOf(app.snapshot).accounts.get(event.account_id) : undefined;
 
-  // ! As the app names the account now, a line written under another name included.
+  // ! As the app names and shows the account now, a line written under another name included.
   context.account_name = owner
     ? accountName(owner)
     : (context.account_nickname ?? context.account_name);
-  context.account_avatar ??= owner?.avatar_url;
+  context.account_avatar = owner
+    ? accountPicture(owner)
+    : (context.account_chosen_avatar?.image ?? context.account_avatar);
 
   if (context.channel && (!context.channel_name || !context.avatar)) {
     const channel = channelOf(context.channel);

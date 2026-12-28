@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::time::Duration;
 
 use reqwest::header::HeaderMap;
-use reqwest::multipart::{Form, Part};
+use reqwest::multipart::Form;
 use reqwest::{Response, StatusCode};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -11,13 +11,11 @@ use url::Url;
 use super::clip::{clip, clip_line, clip_text, LineTarget};
 use super::format::{Line, Mark, Mention, Style};
 use super::{
-    channel_name, heading, retry_after_header, seconds, Answer, Context, DiscordSettings, Error,
-    Layout, Notice, Result, Shared, ATTACHMENT_SCHEME,
+    channel_name, heading, retry_after_header, seconds, Answer, Attachment, Context,
+    DiscordSettings, Error, Layout, Notice, Result, Shared,
 };
 use crate::requests::RequestKind;
 use crate::sync::read_locked;
-
-type AttachmentType = (&'static str, &'static [u8]);
 
 pub const EMBEDS_MAX: usize = 10;
 const MESSAGE_TEXT_MAX: usize = 6000;
@@ -73,21 +71,19 @@ pub(super) async fn send<K: RequestKind>(
 
     validate_webhook_url(shared, url)?;
 
-    let mut attachment = None;
-    let payload = payload(shared, settings.identity, notices, &mut attachment);
-    let request = match attachment {
-        None => shared.client.post(url).json(&payload),
-        Some((name, bytes)) => {
-            let part = Part::bytes(bytes)
-                .file_name(name)
-                .mime_str("image/png")
-                .map_err(|e| Error::failed(e.to_string()))?;
-            let form = Form::new()
-                .text("payload_json", payload.to_string())
-                .part("files[0]", part);
+    let mut attachments = Vec::new();
+    let payload = payload(shared, settings.identity, notices, &mut attachments);
+    let request = shared.client.post(url);
+    let request = if attachments.is_empty() {
+        request.json(&payload)
+    } else {
+        let mut form = Form::new().text("payload_json", payload.to_string());
 
-            shared.client.post(url).multipart(form)
+        for (index, attachment) in attachments.iter().enumerate() {
+            form = form.part(format!("files[{index}]"), attachment.part()?);
         }
+
+        request.multipart(form)
     };
     let response = shared
         .requests
@@ -223,12 +219,12 @@ pub(super) fn payload<K: RequestKind>(
     shared: &Shared<K>,
     identity: bool,
     notices: &[Notice],
-    attachment: &mut Option<AttachmentType>,
+    attachments: &mut Vec<Attachment>,
 ) -> Value {
     let author = author(shared, notices.first(), identity);
     let mut payload = json!({
         "username": author.name,
-        "embeds": embeds(shared, notices, attachment),
+        "embeds": embeds(shared, notices, attachments),
         "allowed_mentions": allowed_mentions(&mentions(notices)),
     });
 
@@ -246,11 +242,11 @@ pub(super) fn payload<K: RequestKind>(
 fn embeds<K: RequestKind>(
     shared: &Shared<K>,
     notices: &[Notice],
-    attachment: &mut Option<AttachmentType>,
+    attachments: &mut Vec<Attachment>,
 ) -> Vec<Embed> {
     let mut embeds: Vec<Embed> = notices
         .iter()
-        .map(|notice| embed(shared, notice, attachment))
+        .map(|notice| embed(shared, notice, attachments))
         .collect();
 
     if notices.len() > 1 {
@@ -324,23 +320,45 @@ pub(super) fn fits<K: RequestKind>(shared: &Shared<K>, notices: &[Notice]) -> bo
 
     notices.len() <= EMBEDS_MAX
         && (!identity || one_author)
-        && message_text(&embeds(shared, notices, &mut None)) <= MESSAGE_TEXT_MAX
+        && message_text(&embeds(shared, notices, &mut Vec::new())) <= MESSAGE_TEXT_MAX
 }
 
 fn picture_url<K: RequestKind>(
     shared: &Shared<K>,
     url: Option<&str>,
-    attachment: &mut Option<AttachmentType>,
+    attachments: &mut Vec<Attachment>,
 ) -> Option<String> {
     let url = url?;
 
     if let Some((name, bytes)) = shared.test_picture(url) {
-        *attachment = Some((name, bytes));
-
-        return Some(format!("{ATTACHMENT_SCHEME}{name}"));
+        return Some(attach(attachments, Attachment::Held(name, bytes)));
     }
 
     shared.cdn(Some(url)).map(str::to_owned)
+}
+
+// ! The file's address in the message, sent once however many embeds show it.
+fn attach(attachments: &mut Vec<Attachment>, attachment: Attachment) -> String {
+    let address = attachment.address();
+
+    if !attachments.contains(&attachment) {
+        attachments.push(attachment);
+    }
+
+    address
+}
+
+// ! The account's own picture: the one its user chose, drawn here and sent as a file, else the
+// platform's by its address.
+fn account_picture<K: RequestKind>(
+    shared: &Shared<K>,
+    context: &Context,
+    attachments: &mut Vec<Attachment>,
+) -> Option<String> {
+    match &context.account_chosen_avatar {
+        Some(chosen) => Attachment::avatar(chosen).map(|picture| attach(attachments, picture)),
+        None => picture_url(shared, context.account_avatar.as_deref(), attachments),
+    }
 }
 
 // ! Leading spaces keep a line's start: Discord still reads ` - item` as a list.
@@ -377,23 +395,23 @@ fn markdown(text: &str, max: usize) -> String {
 pub(super) fn embed<K: RequestKind>(
     shared: &Shared<K>,
     notice: &Notice,
-    attachment: &mut Option<AttachmentType>,
+    attachments: &mut Vec<Attachment>,
 ) -> Embed {
     let mut embed = match &notice.layout {
-        Layout::Full => full_embed(shared, notice, attachment),
+        Layout::Full => full_embed(shared, notice, attachments),
         Layout::Line { line, image } => Embed {
             description: Some(line_text(shared, notice, line)),
             color: notice.color,
             thumbnail: image
                 .then(|| shared.picture(&notice.context))
                 .flatten()
-                .and_then(|url| picture_url(shared, Some(url), attachment))
+                .and_then(|url| picture_url(shared, Some(url), attachments))
                 .map(|url| EmbedMedia { url }),
             ..Embed::default()
         },
     };
 
-    embed.footer = footer(shared, notice, attachment);
+    embed.footer = footer(shared, notice, attachments);
 
     embed
 }
@@ -404,7 +422,7 @@ pub(super) fn embed<K: RequestKind>(
 fn footer<K: RequestKind>(
     shared: &Shared<K>,
     notice: &Notice,
-    attachment: &mut Option<AttachmentType>,
+    attachments: &mut Vec<Attachment>,
 ) -> Option<EmbedFooter> {
     let signature = (notice.layout != Layout::Full).then(|| heading(shared));
     let account = notice.account_name();
@@ -417,15 +435,14 @@ fn footer<K: RequestKind>(
 
     Some(EmbedFooter {
         text: clip_text(&text, FOOTER_MAX),
-        icon_url: account.and_then(|_| {
-            picture_url(shared, notice.context.account_avatar.as_deref(), attachment)
-        }),
+        icon_url: account.and_then(|_| account_picture(shared, &notice.context, attachments)),
     })
 }
 
 // ! Who a message comes from: the account it is about, under its own name and picture, or the
 // app with its logo when it is about no account. Off, every message keeps the webhook's own
-// picture under the app's name.
+// picture under the app's name. Discord takes a sender's picture by public address only: one the
+// user chose, drawn here, has none, and the logo stands there rather than the picture it replaces.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Author {
     pub name: String,
@@ -451,6 +468,7 @@ pub(crate) fn author<K: RequestKind>(
             name: clip_text(name, USERNAME_MAX),
             avatar: shared
                 .cdn(notice.context.account_avatar.as_deref())
+                .filter(|_| notice.context.account_chosen_avatar.is_none())
                 .map(str::to_owned)
                 .or_else(|| Some(shared.brand.logo_url.to_owned())),
         },
@@ -579,7 +597,7 @@ fn line_text<K: RequestKind>(shared: &Shared<K>, notice: &Notice, line: &Line) -
 fn full_embed<K: RequestKind>(
     shared: &Shared<K>,
     notice: &Notice,
-    attachment: &mut Option<AttachmentType>,
+    attachments: &mut Vec<Attachment>,
 ) -> Embed {
     let context = &notice.context;
     let language = notice.language;
@@ -653,11 +671,11 @@ fn full_embed<K: RequestKind>(
 
     embed.description = (!description.is_empty()).then(|| description.join("\n"));
 
-    embed.thumbnail = picture_url(shared, context.avatar.as_deref(), attachment)
-        .or_else(|| picture_url(shared, context.art.as_deref(), attachment))
+    embed.thumbnail = picture_url(shared, context.avatar.as_deref(), attachments)
+        .or_else(|| picture_url(shared, context.art.as_deref(), attachments))
         .map(|url| EmbedMedia { url });
     embed.image =
-        picture_url(shared, context.reward.as_deref(), attachment).map(|url| EmbedMedia { url });
+        picture_url(shared, context.reward.as_deref(), attachments).map(|url| EmbedMedia { url });
 
     embed
 }
