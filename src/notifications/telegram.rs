@@ -46,7 +46,7 @@ pub(super) async fn send<K: RequestKind>(
 
     let chat_id = settings.chat_id.trim();
 
-    if let Some(photo) = photo(shared, notice) {
+    if let Some(photo) = shared.shown_picture(notice) {
         let caption = text(shared, notice, CAPTION_MAX);
         let request = shared
             .client
@@ -155,7 +155,7 @@ pub struct TelegramMessage {
 }
 
 pub(super) fn message<K: RequestKind>(shared: &Shared<K>, notice: &Notice) -> TelegramMessage {
-    let photo = photo(shared, notice);
+    let photo = shared.shown_picture(notice);
     let max = if photo.is_some() {
         CAPTION_MAX
     } else {
@@ -165,15 +165,6 @@ pub(super) fn message<K: RequestKind>(shared: &Shared<K>, notice: &Notice) -> Te
     TelegramMessage {
         photo: photo.map(str::to_owned),
         text: text(shared, notice, max),
-    }
-}
-
-// ! A line shows its picture only when the user asked for one.
-fn photo<'a, K: RequestKind>(shared: &Shared<K>, notice: &'a Notice) -> Option<&'a str> {
-    match &notice.layout {
-        Layout::Full => shared.picture(&notice.context),
-        Layout::Line { image: true, .. } => shared.picture(&notice.context),
-        Layout::Line { image: false, .. } => None,
     }
 }
 

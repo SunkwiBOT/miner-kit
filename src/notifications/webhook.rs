@@ -3,8 +3,9 @@ use reqwest::StatusCode;
 use serde_json::{json, Value};
 use url::Url;
 
-use super::{retry_after_header, Answer, Brand, Error, Notice, Result, Shared, WebhookSettings};
-use crate::local_api::webhooks::{TargetError, WebhookTarget};
+use super::{
+    address, retry_after_header, Answer, Brand, Error, Notice, Result, Shared, WebhookSettings,
+};
 use crate::requests::RequestKind;
 
 // ! The user's own address can name them: the requests list shows no target.
@@ -15,17 +16,14 @@ pub(super) async fn send<K: RequestKind>(
     settings: &WebhookSettings,
     notice: &Notice,
 ) -> Result<Answer> {
-    let allow_private = shared.private_webhooks_allowed(settings.allow_local);
+    let allow_private = shared.private_addresses_allowed(settings.allow_local);
     let url = target(&settings.url, allow_private)?;
     let authorization = authorization(&settings.authorization)?;
-    let client = if allow_private {
-        &shared.client
-    } else {
-        &shared.public_only
-    };
-    let mut request = client
-        .post(url)
-        .json(&body(&shared.app, shared.brand, notice));
+    let mut request =
+        shared
+            .client(allow_private)
+            .post(url)
+            .json(&body(&shared.app, shared.brand, notice));
 
     if let Some(authorization) = authorization {
         request = request.header(AUTHORIZATION, authorization);
@@ -66,17 +64,8 @@ pub(super) fn authorization(value: &str) -> Result<Option<HeaderValue>> {
     Ok(Some(header))
 }
 
-// ! The local API's webhook rule: http(s) only, and with `allow_private` off,
-// no private, loopback or link-local address (an IP written in the URL here,
-// a resolved name at connect time).
-pub(super) fn target(address: &str, allow_private: bool) -> Result<Url> {
-    match WebhookTarget::new(address.trim(), allow_private) {
-        Ok(target) => Ok(target.url().clone()),
-        Err(TargetError::PrivateAddress) => Err(Error::LocalAddress),
-        Err(TargetError::Invalid | TargetError::UnsupportedScheme) => {
-            Err(Error::failed("webhook URL is not a valid http(s) address"))
-        }
-    }
+pub(super) fn target(url: &str, allow_private: bool) -> Result<Url> {
+    address("webhook URL", url, allow_private)
 }
 
 pub fn body(app: &crate::App, brand: &'static Brand, notice: &Notice) -> Value {

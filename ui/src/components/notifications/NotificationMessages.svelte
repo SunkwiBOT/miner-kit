@@ -28,6 +28,7 @@
   import { campaignOf } from "../../lib/catalogue/catalogue.svelte";
   import { serializeTemplate, templateDoc } from "../../lib/notifications/template-doc.utils";
   import { withoutTemplate, withTemplate } from "../../lib/notifications/templates.utils";
+  import { NTFY_NAME } from "../../lib/partners.constants";
   import { coreLimits } from "../../lib/state/limits";
   import { notificationAppLanguage, perViewer } from "../../lib/state/preferences.svelte";
   import { code, strong } from "../../lib/text.utils";
@@ -45,6 +46,7 @@
   import { NOTIFY_LABELS } from "../settings/settings.utils";
   import DiscordPreview from "./DiscordPreview.svelte";
   import EmojiHelpDialog from "./EmojiHelpDialog.svelte";
+  import NtfyPreview from "./NtfyPreview.svelte";
   import TelegramPreview from "./TelegramPreview.svelte";
   import { templateProblemText, variableLabel } from "./notifications.utils";
   import IconButton from "../ui/IconButton.svelte";
@@ -57,8 +59,7 @@
     snapshot: SnapshotType;
     draft: GlobalSettingsType;
     invalid: boolean;
-    // ! The channel the block sits under (Discord once it is on, else Telegram): its preview
-    // opens on it.
+    // ! The first of the channels that are on (Discord, Telegram, ntfy): its preview opens on it.
     shown: NotificationTarget;
   };
 
@@ -397,6 +398,7 @@
                 label: t.settings_telegram(),
                 icon: IconName.TELEGRAM,
               },
+              { value: NotificationTarget.NTFY, label: NTFY_NAME, icon: IconName.NTFY },
             ]}
             onchange={(next) => (target = next)}
           />
@@ -435,6 +437,8 @@
         >
           {#if target === NotificationTarget.TELEGRAM}
             <TelegramPreview {preview} locale={locale.current} />
+          {:else if target === NotificationTarget.NTFY}
+            <NtfyPreview {preview} locale={locale.current} />
           {:else}
             <DiscordPreview {preview} locale={locale.current} />
           {/if}

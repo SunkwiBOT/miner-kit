@@ -30,6 +30,7 @@
   --font-mono: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
   --color-brand-discord: var(--brand-discord);
   --color-brand-telegram: var(--brand-telegram);
+  --color-brand-ntfy: var(--brand-ntfy);
   --color-brand-topgg: var(--brand-topgg);
 
   --text-hint: 0.8125rem;

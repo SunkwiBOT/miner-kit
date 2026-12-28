@@ -35,11 +35,8 @@ struct Queue {
     task: AbortHandle,
 }
 
-pub(crate) struct Queues {
-    discord: Queue,
-    telegram: Queue,
-    webhook: Queue,
-}
+// ! In the order of `NotificationTarget::ALL`, its declaration's.
+pub(crate) struct Queues([Queue; NotificationTarget::ALL.len()]);
 
 impl Queues {
     pub fn start<K: RequestKind>(shared: &Arc<Shared<K>>) -> Self {
@@ -61,23 +58,11 @@ impl Queues {
             }
         };
 
-        Self {
-            discord: open(NotificationTarget::Discord),
-            telegram: open(NotificationTarget::Telegram),
-            webhook: open(NotificationTarget::Webhook),
-        }
-    }
-
-    fn queue(&self, target: NotificationTarget) -> &Queue {
-        match target {
-            NotificationTarget::Discord => &self.discord,
-            NotificationTarget::Telegram => &self.telegram,
-            NotificationTarget::Webhook => &self.webhook,
-        }
+        Self(NotificationTarget::ALL.map(open))
     }
 
     pub fn push(&self, target: NotificationTarget, notice: Notice) {
-        let queue = self.queue(target);
+        let queue = &self.0[target as usize];
 
         queue.counters.waiting.fetch_add(1, Ordering::SeqCst);
 
@@ -89,8 +74,8 @@ impl Queues {
 
     // ! Nothing is waited for: the tasks end and what they still held is counted.
     pub fn shutdown(&self) -> usize {
-        [&self.discord, &self.telegram, &self.webhook]
-            .into_iter()
+        self.0
+            .iter()
             .map(|queue| {
                 queue.task.abort();
 

@@ -49,4 +49,6 @@ export const DISCORD_URL = "https://discord.gg/support-bots-891685895781113886";
 export const SUPPORT_SERVER_NAME = "Support Bots Alerts";
 export const TOPGG_URL = "https://top.gg";
 export const DISCORD_NAME = "Discord";
+export const NTFY_NAME = "ntfy";
+export const NTFY_URL = "https://ntfy.sh";
 export const GITHUB_NAME = "GitHub";

@@ -3,6 +3,7 @@ import type { SiteNotificationSettingsType } from "../../lib/bindings/SiteNotifi
 import { NotificationTarget } from "../../lib/bindings/NotificationTarget";
 import { t } from "../../lib/i18n/i18n.svelte";
 import { list } from "../../lib/format.utils";
+import { NTFY_NAME } from "../../lib/partners.constants";
 import { coreLimits } from "../../lib/state/limits";
 import { code } from "../../lib/text.utils";
 import { PROXY_EXAMPLE } from "../account/account.constants";
@@ -51,5 +52,6 @@ export const SITE_NOTIFY_LABELS: Record<keyof SiteNotificationSettingsType, () =
 export const TARGET_NAMES: Record<NotificationTarget, () => string> = {
   [NotificationTarget.DISCORD]: () => t.settings_discord(),
   [NotificationTarget.TELEGRAM]: () => t.settings_telegram(),
+  [NotificationTarget.NTFY]: () => NTFY_NAME,
   [NotificationTarget.WEBHOOK]: () => t.settings_webhook(),
 };

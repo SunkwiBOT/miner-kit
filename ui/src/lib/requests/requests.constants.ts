@@ -14,6 +14,7 @@ export const REQUEST_KIND_GROUPS: readonly { group: RequestKindGroup; kinds: Req
       ...PLATFORM_OTHER_REQUEST_KINDS,
       RequestKind.DISCORD,
       RequestKind.TELEGRAM,
+      RequestKind.NTFY,
       RequestKind.WEBHOOK,
       RequestKind.PICTURE,
       RequestKind.UPDATE_CHECK,

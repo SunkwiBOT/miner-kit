@@ -32,11 +32,17 @@ impl BrowserNotice {
     }
 }
 
-// ! Under a system or browser notification's fixed title (the event's kind): the event's sentence,
-// naming its account, game and channel, then its fact, its detail and what another person wrote.
+// ! Under a system, browser or phone notification's fixed title (the event's kind): the event's
+// sentence, naming its account, game and channel, then its fact, its detail and what another person wrote.
 pub(crate) fn body(notice: &Notice) -> String {
+    body_with(notice, None)
+}
+
+// ! `lead`: the test's own event, for a target the test is sent to.
+pub(crate) fn body_with(notice: &Notice, lead: Option<&str>) -> String {
     [
         Some(notice.title.clone()),
+        lead.map(str::to_owned),
         notice
             .context
             .fact

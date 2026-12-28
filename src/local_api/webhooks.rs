@@ -379,7 +379,7 @@ fn is_retryable(status: StatusCode) -> bool {
         || status.is_server_error()
 }
 
-fn target_refusal(error: &reqwest::Error) -> Option<TargetError> {
+pub(crate) fn target_refusal(error: &reqwest::Error) -> Option<TargetError> {
     let mut source: Option<&(dyn std::error::Error + 'static)> = Some(error);
 
     while let Some(current) = source {

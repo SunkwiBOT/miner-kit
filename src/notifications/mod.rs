@@ -1,4 +1,4 @@
-// ! The notifications an app sends to Discord, Telegram and a webhook of its
+// ! The notifications an app sends to Discord, Telegram, ntfy and a webhook of its
 // user's, from one queue per target, on the desktop (feature `notify-rust`)
 // and in the dashboard's browser (`BrowserNotice`). The app turns its own
 // events into `Notice`s and decides which ones are wanted.
@@ -11,6 +11,7 @@ mod discord;
 pub mod format;
 mod images;
 mod merge;
+mod ntfy;
 mod queue;
 mod telegram;
 mod webhook;
@@ -23,6 +24,7 @@ pub use format::{
 };
 pub use images::ImageCache;
 pub use merge::Recent;
+pub use ntfy::NtfyMessage;
 pub use telegram::TelegramMessage;
 
 use std::borrow::Cow;
@@ -36,9 +38,10 @@ use reqwest::multipart::Part;
 use reqwest::{Response, StatusCode};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use url::Url;
 
 use crate::chosen_avatar::{ChosenAvatar, Drawing};
-use crate::local_api::webhooks::PublicOnlyResolver;
+use crate::local_api::webhooks::{target_refusal, PublicOnlyResolver, TargetError, WebhookTarget};
 use crate::requests::{RequestKind, RequestLog};
 use crate::sync::{read_locked, write_locked};
 use crate::App;
@@ -48,10 +51,13 @@ use queue::Queues;
 pub const TEST_PICTURE_URL: &str = "test://logo.png";
 const TEST_SCHEME: &str = "test://";
 const TEST_PICTURE_NAME: &str = "logo.png";
-// ! An account's chosen picture as a file: 160 px a side.
-const AVATAR_SCALE: usize = 32;
 // ! How a message names the file sent with it; the preview shows the app's logo there.
 pub const ATTACHMENT_SCHEME: &str = "attachment://";
+
+pub const NTFY_SERVER: &str = "https://ntfy.sh";
+pub const NTFY_TOPIC_MAX_CHARS: usize = 64;
+// ! An account's chosen picture as a file: 160 px a side.
+const AVATAR_SCALE: usize = 32;
 
 const TIMEOUT: Duration = Duration::from_secs(15);
 // ! Under the interface's own request timeout (30 s).
@@ -101,6 +107,7 @@ pub struct Brand {
 pub struct Kinds<K> {
     pub discord: K,
     pub telegram: K,
+    pub ntfy: K,
     pub webhook: K,
     pub picture: K,
 }
@@ -111,16 +118,18 @@ pub struct Kinds<K> {
 pub enum NotificationTarget {
     Discord,
     Telegram,
+    Ntfy,
     Webhook,
 }
 
 impl NotificationTarget {
-    pub const ALL: [Self; 3] = [Self::Discord, Self::Telegram, Self::Webhook];
+    pub const ALL: [Self; 4] = [Self::Discord, Self::Telegram, Self::Ntfy, Self::Webhook];
 
     pub fn name(self) -> &'static str {
         match self {
             Self::Discord => "Discord",
             Self::Telegram => "Telegram",
+            Self::Ntfy => "ntfy",
             Self::Webhook => "webhook",
         }
     }
@@ -156,6 +165,21 @@ pub struct TelegramSettings {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "NtfySettingsType"))]
+#[serde(default)]
+pub struct NtfySettings {
+    pub enabled: bool,
+    // ! Empty: the official one. A default of its own would read as a value lost with its key in
+    // settings saved before ntfy.
+    pub server: String,
+    // ! On a public server, whoever knows it reads the notifications: kept like a secret.
+    pub topic: String,
+    pub token: String,
+    // ! As the webhook's own.
+    pub allow_local: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "WebhookSettingsType"))]
 #[serde(default)]
 pub struct WebhookSettings {
@@ -171,6 +195,7 @@ pub struct WebhookSettings {
 pub struct Targets {
     pub discord: DiscordSettings,
     pub telegram: TelegramSettings,
+    pub ntfy: NtfySettings,
     pub webhook: WebhookSettings,
 }
 
@@ -183,6 +208,7 @@ impl Targets {
             NotificationTarget::Telegram => {
                 self.telegram.enabled && !self.telegram.bot_token.trim().is_empty()
             }
+            NotificationTarget::Ntfy => self.ntfy.enabled && !self.ntfy.topic.trim().is_empty(),
             NotificationTarget::Webhook => {
                 self.webhook.enabled && !self.webhook.url.trim().is_empty()
             }
@@ -211,6 +237,13 @@ pub enum NotificationTestRequest {
         bot_token: String,
         chat_id: String,
     },
+    Ntfy {
+        server: String,
+        topic: String,
+        token: String,
+        #[serde(default)]
+        allow_local: bool,
+    },
     Webhook {
         url: String,
         authorization: String,
@@ -224,12 +257,13 @@ impl NotificationTestRequest {
         match self {
             Self::Discord { .. } => NotificationTarget::Discord,
             Self::Telegram { .. } => NotificationTarget::Telegram,
+            Self::Ntfy { .. } => NotificationTarget::Ntfy,
             Self::Webhook { .. } => NotificationTarget::Webhook,
         }
     }
 }
 
-// ! A webhook URL, a bot token or a chat id stays out of `{:?}`: the same
+// ! A webhook URL, a bot token, a chat id or a topic stays out of `{:?}`: the same
 // redaction rule as every other secret in the interface.
 impl std::fmt::Debug for NotificationTestRequest {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -245,7 +279,7 @@ pub enum Error {
     Failed(String),
     #[error("network error: {0}")]
     Network(&'static str),
-    #[error("webhook URL points to a local network address, refused on a public dashboard unless local network addresses are allowed")]
+    #[error("the address points to the local network, refused on a public dashboard unless local network addresses are allowed")]
     LocalAddress,
 }
 
@@ -258,6 +292,10 @@ impl Error {
 // ! Never keeps the URL: a webhook's or a bot's address holds its secret.
 impl From<reqwest::Error> for Error {
     fn from(error: reqwest::Error) -> Self {
+        if target_refusal(&error) == Some(TargetError::PrivateAddress) {
+            return Self::LocalAddress;
+        }
+
         Self::Network(if error.is_timeout() {
             "timed out"
         } else if error.is_connect() {
@@ -342,7 +380,7 @@ pub struct MergedAccount {
     pub login: String,
 }
 
-// ! How Discord and Telegram write a notice: the full message, or the line
+// ! How Discord, Telegram and ntfy write a notice: the full message, or the line
 // the user chose, its picture beside it only when asked. The webhook and the
 // desktop always get the whole event.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -376,6 +414,7 @@ pub struct NotificationPreview {
     pub content: Option<String>,
     pub discord: Embed,
     pub telegram: TelegramMessage,
+    pub ntfy: NtfyMessage,
 }
 
 // ! One event of the preview: the variables its line may use, its default line in the
@@ -614,7 +653,7 @@ impl Attachment {
 
 pub(crate) struct Shared<K: RequestKind> {
     client: reqwest::Client,
-    // ! The webhook's client when private addresses are refused: no proxy
+    // ! The client for a user's own address when private ones are refused: no proxy
     // (it would resolve the name past the check) and the public-only resolver.
     public_only: reqwest::Client,
     public_dashboard: AtomicBool,
@@ -629,10 +668,18 @@ pub(crate) struct Shared<K: RequestKind> {
 }
 
 impl<K: RequestKind> Shared<K> {
-    // ! The desktop app and a server on the user's own network reach a webhook there (Home
-    // Assistant, n8n); a public dashboard only once the user allows it.
-    pub(crate) fn private_webhooks_allowed(&self, allow_local: bool) -> bool {
+    // ! The desktop app and a server on the user's own network reach a webhook (Home Assistant,
+    // n8n) or an ntfy server there; a public dashboard only once the user allows it.
+    pub(crate) fn private_addresses_allowed(&self, allow_local: bool) -> bool {
         allow_local || !self.public_dashboard.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn client(&self, allow_private: bool) -> &reqwest::Client {
+        if allow_private {
+            &self.client
+        } else {
+            &self.public_only
+        }
     }
 
     pub(crate) fn enabled(&self, target: NotificationTarget) -> bool {
@@ -651,12 +698,21 @@ impl<K: RequestKind> Shared<K> {
             NotificationTarget::Telegram => {
                 telegram::send(self, &targets.telegram, &notices[0]).await
             }
+            NotificationTarget::Ntfy => ntfy::send(self, &targets.ntfy, &notices[0]).await,
             NotificationTarget::Webhook => webhook::send(self, &targets.webhook, &notices[0]).await,
         }
     }
 
     pub(crate) fn picture<'a>(&self, context: &'a Context) -> Option<&'a str> {
         picture(self.brand, context)
+    }
+
+    // ! A line shows its picture only when the user asked for one.
+    pub(crate) fn shown_picture<'a>(&self, notice: &'a Notice) -> Option<&'a str> {
+        match &notice.layout {
+            Layout::Full | Layout::Line { image: true, .. } => self.picture(&notice.context),
+            Layout::Line { image: false, .. } => None,
+        }
     }
 
     pub(crate) fn cdn<'a>(&self, url: Option<&'a str>) -> Option<&'a str> {
@@ -742,8 +798,8 @@ impl<K: RequestKind> Notifier<K> {
         })
     }
 
-    // ! Told by the app's server when its dashboard has a public address: the webhook may then
-    // reach the local network only with its own `allow_local`.
+    // ! Told by the app's server when its dashboard has a public address: the webhook and the
+    // ntfy server may then be on the local network only with their own `allow_local`.
     pub fn set_public_dashboard(&self, public: bool) {
         self.shared
             .public_dashboard
@@ -754,21 +810,29 @@ impl<K: RequestKind> Notifier<K> {
         self.shared.public_dashboard.load(Ordering::Relaxed)
     }
 
-    // ! A saved webhook the dashboard refuses is refused when saved, with its reason, instead of
-    // failing at every message. Only an address written as an IP is known here: a name
-    // resolving to the local network is refused when connecting.
+    // ! A saved address the dashboard refuses is refused when saved, with its reason, instead of
+    // failing at every message. Only one written as an IP is known here: a name resolving to the
+    // local network is refused when connecting.
     pub fn check_webhook(&self, settings: &WebhookSettings) -> Result<()> {
         if !settings.enabled || settings.url.trim().is_empty() {
             return Ok(());
         }
 
-        match webhook::target(
+        local_refusal(webhook::target(
             &settings.url,
-            self.shared.private_webhooks_allowed(settings.allow_local),
-        ) {
-            Err(Error::LocalAddress) => Err(Error::LocalAddress),
-            _ => Ok(()),
+            self.shared.private_addresses_allowed(settings.allow_local),
+        ))
+    }
+
+    pub fn check_ntfy(&self, settings: &NtfySettings) -> Result<()> {
+        if !settings.enabled {
+            return Ok(());
         }
+
+        local_refusal(ntfy::server(
+            &settings.server,
+            self.shared.private_addresses_allowed(settings.allow_local),
+        ))
     }
 
     pub fn update(&self, targets: Targets) {
@@ -795,12 +859,23 @@ impl<K: RequestKind> Notifier<K> {
             NotificationTestRequest::Telegram { bot_token, .. } => {
                 telegram::validate_bot_token(bot_token.trim())
             }
+            NotificationTestRequest::Ntfy {
+                server,
+                topic,
+                token,
+                allow_local,
+            } => {
+                ntfy::server(server, self.shared.private_addresses_allowed(*allow_local))
+                    .map(drop)?;
+                ntfy::topic(topic).map(drop)?;
+                ntfy::token(token).map(drop)
+            }
             NotificationTestRequest::Webhook {
                 url,
                 authorization,
                 allow_local,
             } => {
-                webhook::target(url, self.shared.private_webhooks_allowed(*allow_local))
+                webhook::target(url, self.shared.private_addresses_allowed(*allow_local))
                     .map(drop)?;
                 webhook::authorization(authorization).map(drop)
             }
@@ -858,6 +933,25 @@ impl<K: RequestKind> Notifier<K> {
                 )
                 .await?
             }
+            NotificationTestRequest::Ntfy {
+                server,
+                topic,
+                token,
+                allow_local,
+            } => {
+                ntfy::send(
+                    &self.shared,
+                    &NtfySettings {
+                        enabled: true,
+                        server: server.clone(),
+                        topic: topic.clone(),
+                        token: token.clone(),
+                        allow_local: *allow_local,
+                    },
+                    notice,
+                )
+                .await?
+            }
             NotificationTestRequest::Webhook {
                 url,
                 authorization,
@@ -902,10 +996,14 @@ impl<K: RequestKind> Notifier<K> {
             &finalized
         };
         let mut telegram = telegram::message(shared, notice);
+        let mut ntfy = ntfy::message(shared, notice);
 
-        if let Some(photo) = telegram.photo.as_mut() {
-            if let Some((name, _)) = shared.test_picture(photo) {
-                *photo = format!("{ATTACHMENT_SCHEME}{name}");
+        for picture in [telegram.photo.as_mut(), ntfy.attach.as_mut()]
+            .into_iter()
+            .flatten()
+        {
+            if let Some((name, _)) = shared.test_picture(picture) {
+                *picture = format!("{ATTACHMENT_SCHEME}{name}");
             }
         }
 
@@ -939,6 +1037,7 @@ impl<K: RequestKind> Notifier<K> {
             content: discord::content(std::slice::from_ref(notice)),
             discord,
             telegram,
+            ntfy,
         }
     }
 
@@ -961,6 +1060,26 @@ impl<K: RequestKind> Notifier<K> {
                 }
             );
         }
+    }
+}
+
+// ! An address of the user's own, under the local API's webhook rule: http(s) only, and with
+// `allow_private` off, no private, loopback or link-local address (an IP written in the URL here,
+// a resolved name at connect time).
+fn address(what: &str, address: &str, allow_private: bool) -> Result<Url> {
+    match WebhookTarget::new(address.trim(), allow_private) {
+        Ok(target) => Ok(target.url().clone()),
+        Err(TargetError::PrivateAddress) => Err(Error::LocalAddress),
+        Err(TargetError::Invalid | TargetError::UnsupportedScheme) => Err(Error::failed(format!(
+            "{what} is not a valid http(s) address"
+        ))),
+    }
+}
+
+fn local_refusal(address: Result<Url>) -> Result<()> {
+    match address {
+        Err(Error::LocalAddress) => Err(Error::LocalAddress),
+        _ => Ok(()),
     }
 }
 

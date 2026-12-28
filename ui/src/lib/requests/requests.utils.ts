@@ -11,6 +11,7 @@ import {
   PLATFORM_REQUEST_KIND_LABELS,
   PLATFORM_REQUESTS_LABEL,
 } from "../../platform/requests";
+import { NTFY_NAME } from "../partners.constants";
 import { siteHost } from "../site-account/site.utils";
 import {
   HTTP_STATUS_NOT_MODIFIED,
@@ -26,6 +27,7 @@ export const REQUEST_KIND_LABELS: Record<RequestKind, () => string> = {
   [RequestKind.CATALOG]: () => t.request_kind_catalog(),
   [RequestKind.DISCORD]: () => t.request_kind_discord(),
   [RequestKind.TELEGRAM]: () => t.request_kind_telegram(),
+  [RequestKind.NTFY]: () => NTFY_NAME,
   [RequestKind.WEBHOOK]: () => t.request_kind_webhook(),
   [RequestKind.PICTURE]: () => t.request_kind_picture(),
   [RequestKind.UPDATE_CHECK]: () => t.request_kind_update_check(),
@@ -40,6 +42,7 @@ export const REQUEST_KIND_HINTS: Record<RequestKind, () => string> = {
   [RequestKind.CATALOG]: () => t.request_kind_catalog_hint({ site: siteHost() }),
   [RequestKind.DISCORD]: () => t.request_kind_discord_hint(),
   [RequestKind.TELEGRAM]: () => t.request_kind_telegram_hint(),
+  [RequestKind.NTFY]: () => t.request_kind_ntfy_hint(),
   [RequestKind.WEBHOOK]: () => t.request_kind_webhook_hint(),
   [RequestKind.PICTURE]: () => t.request_kind_picture_hint(),
   [RequestKind.UPDATE_CHECK]: () => t.request_kind_update_check_hint(),

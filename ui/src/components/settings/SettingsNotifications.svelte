@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sameValue } from "../../lib/compare.utils";
   import { isTauri } from "../../lib/api/tauri";
   import { testNotificationTarget } from "../../lib/api/client";
   import type { GlobalSettingsType } from "../../lib/bindings/GlobalSettingsType";
@@ -14,7 +15,9 @@
   import { app } from "../../lib/state/app.svelte";
   import { ToastKind } from "../../lib/state/state.constants";
   import { failureToast, logsAction, toast } from "../../lib/state/toasts";
-  import { EXTENSION_MARK, strong } from "../../lib/text.utils";
+  import { code, EXTENSION_MARK, linkMarker, strong } from "../../lib/text.utils";
+  import { NTFY_NAME, NTFY_URL } from "../../lib/partners.constants";
+  import { isServer, isTopic, randomTopic } from "../../lib/notifications/ntfy.utils";
   import { PLATFORM_SITE_EVENTS } from "../../platform/notifications";
   import { Input } from "$lib/components/ui/input";
   import BrowserNotificationsAccess from "./BrowserNotificationsAccess.svelte";
@@ -59,8 +62,49 @@
   let testing = $state<Record<NotificationTarget, boolean>>({
     [NotificationTarget.DISCORD]: false,
     [NotificationTarget.TELEGRAM]: false,
+    [NotificationTarget.NTFY]: false,
     [NotificationTarget.WEBHOOK]: false,
   });
+
+  const topic = $derived(draft.notifications.ntfy.topic.trim());
+  const topicValid = $derived(isTopic(topic, limits.ntfy_topic_max_chars));
+  const serverValid = $derived(isServer(draft.notifications.ntfy.server));
+  const topicRefused = $derived(draft.notifications.ntfy.enabled && !topicValid);
+  const serverRefused = $derived(draft.notifications.ntfy.enabled && !serverValid);
+
+  // ! The first of the channels that share the message format and are on.
+  const chatTarget = $derived.by((): NotificationTarget | null => {
+    const { discord, telegram, ntfy } = draft.notifications;
+
+    if (discord.enabled) {
+      return NotificationTarget.DISCORD;
+    }
+
+    if (telegram.enabled) {
+      return NotificationTarget.TELEGRAM;
+    }
+
+    return ntfy.enabled ? NotificationTarget.NTFY : null;
+  });
+
+  let messagesInvalid = $state(false);
+
+  // ! Only what was edited here holds the save: a topic lost with its key leaves the rest savable.
+  $effect(() => {
+    const { ntfy } = draft.notifications;
+    const ntfyInvalid =
+      (topicRefused || serverRefused) && !sameValue(ntfy, snapshot.settings.notifications.ntfy);
+
+    invalid = ntfyInvalid || (chatTarget !== null && messagesInvalid);
+  });
+
+  const setNtfy = (enabled: boolean): void => {
+    draft.notifications.ntfy.enabled = enabled;
+
+    if (enabled && !topic) {
+      draft.notifications.ntfy.topic = randomTopic();
+    }
+  };
 
   const testTarget = async (request: NotificationTestRequestType): Promise<void> => {
     testing[request.target] = true;
@@ -96,6 +140,10 @@
 
 {#snippet settings_telegramMark()}<span class="text-brand-telegram">
     <Icon name={IconName.TELEGRAM} size={16} />
+  </span>{/snippet}
+
+{#snippet settings_ntfyMark()}<span class="text-brand-ntfy">
+    <Icon name={IconName.NTFY} size={16} />
   </span>{/snippet}
 
 {#snippet settings_webhookMark()}<span class="text-muted-foreground">
@@ -140,12 +188,35 @@
   />
 {/snippet}
 
+{#snippet ntfyTopic()}
+  <Input
+    id="n-ntfy-topic"
+    class="font-mono"
+    autocomplete="off"
+    spellcheck={false}
+    aria-invalid={topicRefused}
+    bind:value={draft.notifications.ntfy.topic}
+  />
+{/snippet}
+
+{#snippet ntfyRandomTopic()}
+  <TextButton
+    label={t.settings_ntfy_topic_random()}
+    icon={IconName.REFRESH}
+    variant={ButtonVariant.OUTLINE}
+    size={ButtonSize.MD}
+    type={ButtonType.BUTTON}
+    disabled={false}
+    onclick={() => (draft.notifications.ntfy.topic = randomTopic())}
+  />
+{/snippet}
+
 <Panel title={t.settings_notifications()}>
   <div class="flex flex-col gap-5">
     <section class="flex min-w-0 flex-col">
       <h3 class="pb-2 text-sm font-semibold">{t.settings_notifications_targets()}</h3>
-      <!-- ! Discord and Telegram share one section and one message format under both: a single
-      editor for the two, neither inside the other. -->
+      <!-- ! Discord, Telegram and ntfy share one section and one message format under them: a
+      single editor for the three, none inside another. -->
       <div class="flex flex-col gap-3 rounded-lg border p-3" data-chat-targets>
         <h4 class="text-sm font-semibold">{t.notify_chat_targets()}</h4>
         <div class="grid items-start gap-x-6 gap-y-2 @3xl:grid-cols-2">
@@ -218,15 +289,104 @@
               </div>
             </SwitchedPart>
           </div>
+          <div
+            class="flex min-w-0 flex-col border-t @3xl:col-span-2"
+            role="group"
+            aria-label={NTFY_NAME}
+            data-ntfy
+          >
+            <Setting
+              title={NTFY_NAME}
+              description={t.settings_ntfy_hint({ ntfy: linkMarker(0) })}
+              descriptionLinks={[{ label: NTFY_NAME, url: NTFY_URL }]}
+              lead={settings_ntfyMark}
+              checked={draft.notifications.ntfy.enabled}
+              disabled={false}
+              onchange={setNtfy}
+            />
+            <SwitchedPart on={draft.notifications.ntfy.enabled} class="flex flex-col gap-3 pb-3">
+              <FormField
+                id="n-ntfy-topic"
+                label={t.settings_ntfy_topic()}
+                hint={t.settings_ntfy_topic_hint()}
+                error={topicRefused
+                  ? t.settings_ntfy_topic_invalid({
+                      max: strong(limits.ntfy_topic_max_chars),
+                      dash: code("-"),
+                      underscore: code("_"),
+                    })
+                  : undefined}
+              >
+                <FieldActions field={ntfyTopic} actions={ntfyRandomTopic} />
+              </FormField>
+              <div class={FIELD_GRID_CLASSES}>
+                <FormField
+                  id="n-ntfy-server"
+                  label={t.settings_ntfy_server()}
+                  error={serverRefused
+                    ? t.settings_ntfy_server_invalid({
+                        http: code("http://"),
+                        https: code("https://"),
+                      })
+                    : undefined}
+                >
+                  <Input
+                    id="n-ntfy-server"
+                    class="font-mono"
+                    autocomplete="off"
+                    placeholder={NTFY_URL}
+                    aria-invalid={serverRefused}
+                    bind:value={draft.notifications.ntfy.server}
+                  />
+                </FormField>
+                <FormField id="n-ntfy-token" label={t.settings_ntfy_token()}>
+                  <SecretInput
+                    id="n-ntfy-token"
+                    class="font-mono"
+                    autocomplete="off"
+                    bind:value={draft.notifications.ntfy.token}
+                  />
+                </FormField>
+              </div>
+              {#if snapshot.public_dashboard}
+                <Setting
+                  title={t.settings_webhook_allow_local()}
+                  description={t.settings_ntfy_allow_local_hint()}
+                  checked={draft.notifications.ntfy.allow_local}
+                  disabled={false}
+                  onchange={(allowed) => (draft.notifications.ntfy.allow_local = allowed)}
+                />
+              {/if}
+              <div class="flex flex-wrap justify-end gap-2">
+                <ActionButton
+                  icon={IconName.NTFY}
+                  label={t.settings_webhook_test()}
+                  ariaLabel={`${t.settings_webhook_test()} ${NTFY_NAME}`}
+                  busyLabel={t.common_testing()}
+                  busy={testing[NotificationTarget.NTFY]}
+                  disabled={!topicValid || !serverValid}
+                  variant={ButtonVariant.DEFAULT}
+                  size={ButtonSize.MD}
+                  type={ButtonType.BUTTON}
+                  onclick={() =>
+                    void testTarget({
+                      target: NotificationTarget.NTFY,
+                      server: draft.notifications.ntfy.server,
+                      topic: draft.notifications.ntfy.topic,
+                      token: draft.notifications.ntfy.token,
+                      allow_local: draft.notifications.ntfy.allow_local,
+                    })}
+                />
+              </div>
+            </SwitchedPart>
+          </div>
         </div>
-        {#if draft.notifications.discord.enabled || draft.notifications.telegram.enabled}
+        {#if chatTarget}
           <NotificationMessages
             {snapshot}
             bind:draft
-            bind:invalid
-            shown={draft.notifications.discord.enabled
-              ? NotificationTarget.DISCORD
-              : NotificationTarget.TELEGRAM}
+            bind:invalid={messagesInvalid}
+            shown={chatTarget}
           />
         {/if}
       </div>

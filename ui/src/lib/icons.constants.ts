@@ -79,6 +79,7 @@ export enum IconName {
   DISCORD = "DISCORD",
   TOPGG = "TOPGG",
   TELEGRAM = "TELEGRAM",
+  NTFY = "NTFY",
   WEBHOOK = "WEBHOOK",
   IMPORT = "IMPORT",
   LIST_ORDERED = "LIST_ORDERED",
