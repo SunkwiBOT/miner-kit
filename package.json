@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "description": "The parts shared by Twitch Miner and Kick Miner: a Rust crate and the dashboard's files.",
-  "license": "MIT",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/SunkwiBOT/miner-kit.git"
@@ -11,6 +11,7 @@
   "type": "module",
   "files": [
     "Cargo.toml",
+    "NOTICE.md",
     "src",
     "ui"
   ],

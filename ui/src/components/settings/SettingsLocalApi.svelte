@@ -72,10 +72,7 @@
   import { BadgeMeaning } from "../../lib/badge-meanings.constants";
   import { app } from "../../lib/state/app.svelte";
   import { ticker } from "../../lib/state/ticker.svelte";
-  import { REPO_URL } from "../../platform/platform.constants";
-
-  // ! The reference of the version running, as its own routes and events.
-  const docsUrl = $derived(`${REPO_URL}/blob/v${app.snapshot?.version}/docs/LOCAL-API.md`);
+  import { LOCAL_API_DOC_URL } from "../../lib/updates/source.constants";
 
   // ! Not a preset of the core: picking it shows the permissions one by one.
   const CUSTOM = "CUSTOM";
@@ -558,7 +555,7 @@
 
 {#snippet docsAction()}
   <ExternalButton
-    url={docsUrl}
+    url={LOCAL_API_DOC_URL}
     label={t.settings_local_api_docs()}
     variant={ButtonVariant.OUTLINE}
     size={ButtonSize.SM}

@@ -8,6 +8,7 @@
   import { catalogue } from "../../lib/catalogue/catalogue.svelte";
   import { t } from "../../lib/i18n/i18n.svelte";
   import { REPO_URL } from "../../platform/platform.constants";
+  import { SOURCE_URL } from "../../lib/updates/source.constants";
   import { BETA_PAGES, PAGE_ICONS, Page } from "../../lib/state/state.constants";
   import ExternalAnchor from "../ui/ExternalAnchor.svelte";
   import LinkText from "../ui/LinkText.svelte";
@@ -67,6 +68,8 @@
     void app.page;
     opened = undefined;
   });
+
+  const version = $derived(app.snapshot?.version ?? app.info?.version ?? "");
 
   const expandedId = $derived.by(() => {
     if (rail) {
@@ -401,8 +404,8 @@ browser compares all it paints after them with each one, on every frame of a scr
   <div class="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
     <span class="h-px flex-1 bg-border"></span>
     <TextLink
-      text={`v${app.snapshot?.version ?? app.info?.version ?? ""}`}
-      target={{ url: REPO_URL, mark: LinkMark.END }}
+      text={`v${version}`}
+      target={{ url: SOURCE_URL, mark: LinkMark.END }}
       size={LinkSize.SM}
       tone={LinkTone.MUTED}
       rest={LinkRest.PLAIN}

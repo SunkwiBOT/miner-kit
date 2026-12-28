@@ -2,7 +2,7 @@
 name = "miner-kit"
 edition = "2021"
 rust-version = "1.90"
-license = "MIT"
+license = "AGPL-3.0-only"
 description = "Shared parts of Twitch Miner and Kick Miner: the account client and the local API primitives"
 publish = false
 

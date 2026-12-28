@@ -6,9 +6,9 @@
   import type { SnapshotType } from "../../lib/bindings/SnapshotType";
   import { UpdateInterval } from "../../lib/bindings/UpdateInterval";
   import { t } from "../../lib/i18n/i18n.svelte";
-  import { REPO_URL } from "../../platform/platform.constants";
   import { revealCard } from "../../lib/state/section-spy.svelte";
   import { updates } from "../../lib/updates/updates.svelte";
+  import { SOURCE_URL } from "../../lib/updates/source.constants";
   import UpdatesPanel from "../updates/UpdatesPanel.svelte";
   import VersionBadge from "../updates/VersionBadge.svelte";
   import ExternalButton from "../ui/ExternalButton.svelte";
@@ -49,7 +49,7 @@
 
 {#snippet repository()}
   <ExternalButton
-    url={REPO_URL}
+    url={SOURCE_URL}
     label={t.settings_about_repo()}
     variant={ButtonVariant.OUTLINE}
     size={ButtonSize.MD}
