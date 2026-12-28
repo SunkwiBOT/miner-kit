@@ -2,10 +2,11 @@
   import { logWarning } from "../../lib/errors/log.utils";
   import { untrack } from "svelte";
 
-  import { fetchAutostart, setAutostart } from "../../lib/api/client";
+  import { fetchAutostart, fetchKeepAwake, setAutostart } from "../../lib/api/client";
   import { isTauri } from "../../lib/api/tauri";
   import { CommandName } from "../../lib/bindings/CommandName";
   import type { GlobalSettingsType } from "../../lib/bindings/GlobalSettingsType";
+  import type { KeepAwakeStatusType } from "../../lib/bindings/KeepAwakeStatusType";
   import type { SnapshotType } from "../../lib/bindings/SnapshotType";
   import { sameValue } from "../../lib/compare.utils";
   import { t } from "../../lib/i18n/i18n.svelte";
@@ -77,6 +78,7 @@
 
   let autostart = $state<boolean | null>(null);
   let autostartDraft = $state(false);
+  let keepAwake = $state<KeepAwakeStatusType | null>(null);
 
   $effect(() => {
     if (!isTauri()) {
@@ -89,6 +91,9 @@
         autostartDraft = enabled;
       })
       .catch((e: unknown) => logWarning("autostart state unavailable", e));
+    fetchKeepAwake()
+      .then((status) => (keepAwake = status))
+      .catch((e: unknown) => logWarning("battery state unavailable", e));
   });
 
   const autostartEdited = $derived(autostart !== null && autostartDraft !== autostart);
@@ -260,7 +265,11 @@
 
 {#snippet security()}<SettingsSecurity {snapshot} bind:draft />{/snippet}
 
-{#snippet desktop()}<SettingsDesktop bind:draft bind:autostart={autostartDraft} />{/snippet}
+{#snippet desktop()}<SettingsDesktop
+    bind:draft
+    bind:autostart={autostartDraft}
+    {keepAwake}
+  />{/snippet}
 
 {#snippet proxy()}<SettingsProxy bind:draft />{/snippet}
 

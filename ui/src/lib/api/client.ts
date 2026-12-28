@@ -34,6 +34,7 @@ import type { CheckPastedTokenRequestType } from "../bindings/CheckPastedTokenRe
 import type { ImportTokensFlowViewType } from "../bindings/ImportTokensFlowViewType";
 import type { ImportTokensRequestType } from "../bindings/ImportTokensRequestType";
 import type { TokenCheckType } from "../bindings/TokenCheckType";
+import type { KeepAwakeStatusType } from "../bindings/KeepAwakeStatusType";
 import type { LogsQueryType } from "../bindings/LogsQueryType";
 import type { CatalogResponseType } from "../bindings/CatalogResponseType";
 import type { LogsResponseType } from "../bindings/LogsResponseType";
@@ -617,6 +618,10 @@ export const quitApp = async (): Promise<void> => {
 
 export const fetchAutostart = async (): Promise<boolean> =>
   isTauri() ? (await invoke(TauriCommand.AUTOSTART_STATUS)).enabled : false;
+
+// ! `null` outside the desktop app: a server keeps no computer awake.
+export const fetchKeepAwake = async (): Promise<KeepAwakeStatusType | null> =>
+  isTauri() ? invoke(TauriCommand.KEEP_AWAKE_STATUS) : null;
 
 export const setAutostart = async (enabled: boolean): Promise<void> => {
   await invoke(TauriCommand.SET_AUTOSTART, { enabled });

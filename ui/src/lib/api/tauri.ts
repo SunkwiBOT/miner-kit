@@ -26,6 +26,7 @@ import type { HistoryCurveResponseType } from "../bindings/HistoryCurveResponseT
 import type { AccountSettingsPatchType } from "../bindings/AccountSettingsPatchType";
 import type { CheckPastedTokenResponseType } from "../bindings/CheckPastedTokenResponseType";
 import type { ImportTokensResponseType } from "../bindings/ImportTokensResponseType";
+import type { KeepAwakeStatusType } from "../bindings/KeepAwakeStatusType";
 import type { LogsQueryType } from "../bindings/LogsQueryType";
 import type { CatalogResponseType } from "../bindings/CatalogResponseType";
 import type { LogsResponseType } from "../bindings/LogsResponseType";
@@ -183,6 +184,7 @@ export type TauriCommandsType = PlatformTauriCommandsType & {
   [TauriCommand.OPEN_LOGS_DIRECTORY]: { args: undefined; result: null };
   [TauriCommand.AUTOSTART_STATUS]: { args: undefined; result: AutostartResponseType };
   [TauriCommand.SET_AUTOSTART]: { args: { enabled: boolean }; result: null };
+  [TauriCommand.KEEP_AWAKE_STATUS]: { args: undefined; result: KeepAwakeStatusType };
   [TauriCommand.OPEN_DATA_DIRECTORY]: { args: undefined; result: null };
   [TauriCommand.SAVE_JOURNAL_FILE]: {
     args: { view: JournalExportView; format: ExportFormat; content: string };

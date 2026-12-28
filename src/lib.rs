@@ -11,6 +11,7 @@ pub mod http;
 pub mod ids;
 pub mod install;
 pub mod interface_scale;
+pub mod keep_awake;
 pub mod local_api;
 pub mod logs;
 pub mod nickname;
@@ -33,6 +34,7 @@ pub mod updates;
 pub mod upgrade;
 pub mod vault;
 pub mod view_state;
+pub mod watches;
 pub mod whats_new;
 
 mod app;

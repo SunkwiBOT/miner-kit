@@ -3,8 +3,12 @@
 // comparison is against a value a server itself stamped (a live list's read
 // time, a claim's award time) instead of a silently drifting local clock.
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::Mutex;
+use std::time::Instant;
 
 use jiff::{SignedDuration, Timestamp};
+
+use crate::sync::locked;
 
 // ! Past this mismatch, the local clock is wrong enough to tell the user
 // about once: a live list always judged stale, a channel flip-flopping
@@ -123,4 +127,76 @@ impl SleepWatch {
 
         gap.filter(|gap| *gap > SLEEP_JUMP)
     }
+}
+
+// ! Windows counts the time asleep in its monotonic clock, the other systems do not.
+const MONOTONIC_COUNTS_SLEEP: bool = cfg!(windows);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sleep {
+    pub from: Timestamp,
+    pub to: Timestamp,
+}
+
+#[derive(Debug, Default)]
+struct Noticed {
+    last: Option<(Timestamp, Instant)>,
+    sleeps: Vec<Sleep>,
+}
+
+// ! The times this machine slept since the app started, one list for the whole app. The wall clock
+// against the monotonic one: unlike `SleepWatch`, a loop held up by a slow answer is no sleep.
+// ! One loop that waits for nothing else must `look` often: on Windows only its own silence tells.
+#[derive(Debug, Default)]
+pub struct Sleeps(Mutex<Noticed>);
+
+impl Sleeps {
+    pub fn look(&self) {
+        self.look_at(Timestamp::now(), Instant::now());
+    }
+
+    pub fn look_at(&self, wall: Timestamp, monotonic: Instant) {
+        let mut noticed = locked(&self.0);
+        let Some((last_wall, last_monotonic)) = noticed.last.replace((wall, monotonic)) else {
+            return;
+        };
+        let slept = slept(
+            wall.duration_since(last_wall),
+            SignedDuration::try_from(monotonic.saturating_duration_since(last_monotonic))
+                .unwrap_or(SignedDuration::MAX),
+            MONOTONIC_COUNTS_SLEEP,
+        );
+
+        if slept > SLEEP_JUMP {
+            noticed.sleeps.push(Sleep {
+                from: last_wall,
+                to: last_wall + slept,
+            });
+        }
+    }
+
+    pub fn count(&self) -> usize {
+        locked(&self.0).sleeps.len()
+    }
+
+    // ! Those a reader that already knows the `seen` first ones has not read yet.
+    pub fn after(&self, seen: usize) -> Vec<Sleep> {
+        locked(&self.0)
+            .sleeps
+            .get(seen..)
+            .unwrap_or_default()
+            .to_vec()
+    }
+}
+
+fn slept(
+    wall: SignedDuration,
+    monotonic: SignedDuration,
+    monotonic_counts_sleep: bool,
+) -> SignedDuration {
+    if monotonic_counts_sleep && monotonic > SLEEP_JUMP {
+        return wall;
+    }
+
+    wall.saturating_sub(monotonic)
 }

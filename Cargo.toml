@@ -48,6 +48,7 @@ auto-launch = { version = "0.6", optional = true }
 minisign-verify = { version = "0.3", optional = true }
 # ! The local API port's IPv6 listener on its own, beside the IPv4 one (`desktop::local_api_server`).
 socket2 = { version = "0.6", optional = true }
+starship-battery = { version = "0.12", optional = true }
 
 [target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
 zbus = { version = "6", features = ["tokio"], optional = true }
@@ -59,6 +60,9 @@ libc = { version = "0.2", optional = true }
 # ! Opens a link with an XDG activation token, so the browser comes to the front on Wayland.
 gtk = { version = "0.19", optional = true }
 gio = { version = "0.22", optional = true }
+
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+keepawake = { version = "0.6", optional = true }
 
 # ! Checks the Authenticode signer of `cloudflared` and `tailscale` before remote access runs them.
 [target.'cfg(windows)'.dependencies]
@@ -72,4 +76,4 @@ ts = ["dep:ts-rs"]
 notify-rust = ["dep:notify-rust"]
 zbus = ["dep:zbus"]
 axum = ["dep:axum"]
-tauri = ["dep:tauri", "dep:tauri-plugin-updater", "dep:minisign-verify", "dep:socket2", "axum", "axum/http1", "dep:libc", "dep:windows-sys", "dep:tauri-plugin-opener", "dep:auto-launch", "dep:gtk", "dep:gio"]
+tauri = ["dep:tauri", "dep:tauri-plugin-updater", "dep:minisign-verify", "dep:socket2", "axum", "axum/http1", "dep:libc", "dep:windows-sys", "dep:tauri-plugin-opener", "dep:auto-launch", "dep:gtk", "dep:gio", "dep:starship-battery", "dep:keepawake", "dep:zbus"]

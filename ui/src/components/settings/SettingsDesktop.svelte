@@ -2,6 +2,7 @@
   import { openDataDirectory } from "../../lib/api/client";
   import { CloseAction } from "../../lib/bindings/CloseAction";
   import type { GlobalSettingsType } from "../../lib/bindings/GlobalSettingsType";
+  import type { KeepAwakeStatusType } from "../../lib/bindings/KeepAwakeStatusType";
   import { formatPercent } from "../../lib/format.utils";
   import { t } from "../../lib/i18n/i18n.svelte";
   import { app } from "../../lib/state/app.svelte";
@@ -10,18 +11,27 @@
   import FolderField from "../ui/FolderField.svelte";
   import FormField from "../ui/FormField.svelte";
   import KeyCombo from "../ui/KeyCombo.svelte";
+  import Notice from "../ui/Notice.svelte";
   import { COMMAND_KEY, namedKey } from "../ui/keys.constants";
   import Panel from "../ui/Panel.svelte";
   import Select from "../ui/Select.svelte";
   import Setting from "../ui/Setting.svelte";
+  import SwitchedPart from "../ui/SwitchedPart.svelte";
   import { MenuAlign } from "../ui/menu.constants";
+  import { NoticeTone } from "../ui/ui.constants";
 
   type SettingsDesktopPropsType = {
     draft: GlobalSettingsType;
     autostart: boolean;
+    // ! `null` until the app answers.
+    keepAwake: KeepAwakeStatusType | null;
   };
 
-  let { draft = $bindable(), autostart = $bindable() }: SettingsDesktopPropsType = $props();
+  let {
+    draft = $bindable(),
+    autostart = $bindable(),
+    keepAwake,
+  }: SettingsDesktopPropsType = $props();
 
   const closeActions = $derived([
     { value: CloseAction.ASK, label: t.close_ask() },
@@ -94,6 +104,26 @@
       disabled={false}
       onchange={(value) => (draft.start_minimized = value)}
     />
+    <Setting
+      title={t.settings_keep_awake()}
+      description={t.settings_keep_awake_hint()}
+      checked={draft.keep_awake.enabled}
+      disabled={false}
+      onchange={(value) => (draft.keep_awake.enabled = value)}
+    />
+    {#if keepAwake?.battery}
+      <SwitchedPart on={draft.keep_awake.enabled} class="pl-4">
+        <Setting
+          title={t.settings_keep_awake_battery()}
+          checked={draft.keep_awake.not_on_battery}
+          disabled={false}
+          onchange={(value) => (draft.keep_awake.not_on_battery = value)}
+        />
+      </SwitchedPart>
+    {/if}
+    {#if keepAwake?.refused && draft.keep_awake.enabled}
+      <Notice tone={NoticeTone.WARNING} text={t.ev_keep_awake_refused()} />
+    {/if}
   </div>
   {#if app.info}
     <FolderField

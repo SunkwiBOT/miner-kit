@@ -2,6 +2,7 @@
 // `tauri`).
 
 pub mod autostart;
+pub mod keep_awake;
 pub mod local_api_server;
 pub mod open_url;
 pub mod remote_access;

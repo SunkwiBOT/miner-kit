@@ -67,6 +67,7 @@ const SHARED_TAURI_COMMANDS = {
   OPEN_LOGS_DIRECTORY: "open_logs_directory",
   AUTOSTART_STATUS: "autostart_status",
   SET_AUTOSTART: "set_autostart",
+  KEEP_AWAKE_STATUS: "keep_awake_status",
   OPEN_DATA_DIRECTORY: "open_data_directory",
   SAVE_JOURNAL_FILE: "save_journal_file",
   SAVE_ACCOUNT_SETTINGS_FILE: "save_account_settings_file",
