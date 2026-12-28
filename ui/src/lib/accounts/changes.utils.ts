@@ -8,8 +8,6 @@ import { addIgnored, removeIgnored, sidesWith } from "./exclusions.utils";
 
 export type PlaceType = { previous: string | null; next: string | null; index: number };
 
-export type DeltaType = { added: string[]; removed: string[] };
-
 export const placeOf = (list: string[], key: string): PlaceType => {
   const index = list.indexOf(key);
 

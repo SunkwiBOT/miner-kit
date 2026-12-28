@@ -1,7 +1,7 @@
 // ! Every picture of an app's logo, drawn from its one source, `ui/public/logo.svg`: a drawing of
 // whole-pixel rectangles, its `viewBox` the drawing's exact box.
 //
-//   node vendor/miner-kit/ui/app-icons.mjs                      from the app: every file of its own
+//   node node_modules/miner-kit/ui/app-icons.mjs                from the app: every file of its own
 //   node app-icons.mjs <logo.svg> icon <pixels> <out.png>       one square icon
 //   node app-icons.mjs <logo.svg> logo <pixels wide> <out.png>  one logo, cropped to the drawing
 //

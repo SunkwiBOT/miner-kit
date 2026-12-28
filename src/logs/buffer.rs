@@ -58,7 +58,7 @@ impl LogBuffer {
     }
 
     // ! An account renamed on its platform keeps its earlier lines: they are told under its new
-    // name, as its later ones are, so a filter on the account and the export find them all.
+    // name, as its later ones are, so a filter on the account finds them all.
     pub fn rename_account(&self, from: &str, to: &str) {
         let mut ring = crate::sync::locked(&self.ring);
 
@@ -92,28 +92,5 @@ impl LogBuffer {
             lines,
             next_before_id,
         }
-    }
-
-    pub fn lines(&self, filter: &LogFilter, limit: usize) -> Vec<LogLine> {
-        self.page(filter, None, limit).lines
-    }
-
-    pub fn export(&self, filter: &LogFilter, limit: usize, zone: &jiff::tz::TimeZone) -> String {
-        self.lines(filter, limit)
-            .iter()
-            .map(|l| {
-                format!(
-                    "{} {:<5} {}{}",
-                    crate::tz::format_local(l.at, zone),
-                    l.level,
-                    l.account
-                        .as_ref()
-                        .map(|a| format!("[{a}] "))
-                        .unwrap_or_default(),
-                    super::redact::one_entry(&l.text)
-                )
-            })
-            .collect::<Vec<_>>()
-            .join("\n")
     }
 }

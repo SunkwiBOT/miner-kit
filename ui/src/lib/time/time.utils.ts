@@ -110,14 +110,6 @@ export const formatDayMonth = (ms: number): string =>
     month: "short",
   }).format(ms);
 
-export const formatWeekdayDayMonth = (ms: number): string =>
-  dateFormat(locale.current, {
-    timeZone: timePreferences.zone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  }).format(ms);
-
 export const zoneOffsetMs = (ms: number, zone: string): number => {
   const format = dateFormat("en-US", {
     timeZone: zone,

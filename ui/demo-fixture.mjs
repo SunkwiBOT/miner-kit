@@ -4,7 +4,7 @@
 // already over at the read are left out and every list is cut short, so the file stays small and
 // the same read always writes the same file; `referenceAt` is the read's own time. An entry's
 // `webUrl` keeps its path alone: the app puts it on its own product site.
-// Usage, from the app's root: node vendor/miner-kit/ui/demo-fixture.mjs <twitch|kick> [site origin]
+// Usage, from the app's root: node node_modules/miner-kit/ui/demo-fixture.mjs <twitch|kick> [site origin]
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +19,7 @@ const OUT = join(process.cwd(), "ui/src/lib/demo/demo-fixture.json");
 
 if (platform !== "twitch" && platform !== "kick") {
   process.stderr.write(
-    "usage: node vendor/miner-kit/ui/demo-fixture.mjs <twitch|kick> [site origin]\n",
+    "usage: node node_modules/miner-kit/ui/demo-fixture.mjs <twitch|kick> [site origin]\n",
   );
   process.exit(2);
 }

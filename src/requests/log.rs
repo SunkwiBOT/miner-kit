@@ -524,32 +524,6 @@ impl<K: RequestKind> RequestLog<K> {
             None => Ok((Vec::new(), None)),
         }
     }
-
-    pub fn report(
-        &self,
-        filter: &RequestFilter<K>,
-        logins: &HashMap<String, String>,
-        limit: usize,
-        zone: &jiff::tz::TimeZone,
-    ) -> Result<String, DatabaseError> {
-        let page = self.page(filter, RequestCursor::default(), limit)?;
-
-        Ok(page
-            .requests
-            .iter()
-            .rev()
-            .map(|entry| {
-                let login = entry
-                    .account_id
-                    .as_ref()
-                    .and_then(|id| logins.get(id))
-                    .map(String::as_str);
-
-                entry.report_line(login, zone)
-            })
-            .collect::<Vec<_>>()
-            .join("\n"))
-    }
 }
 
 pub(super) struct Done<K> {

@@ -5,7 +5,7 @@ mod targets;
 
 pub use log::RequestLog;
 pub use pending::{Failure, Pending, RequestFailure};
-pub use targets::{address_target, host_target, url_target};
+pub use targets::{address_target, url_target};
 
 use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
@@ -152,53 +152,6 @@ pub struct RequestEntry<K> {
 impl<K: RequestKind> RequestEntry<K> {
     pub fn failed(&self) -> bool {
         self.outcome != RequestOutcome::Ok
-    }
-
-    pub fn report_line(&self, login: Option<&str>, zone: &jiff::tz::TimeZone) -> String {
-        let mut line = format!("{} ", crate::tz::format_local(self.at, zone));
-
-        if let Some(login) = login {
-            line.push_str(&format!("[{login}] "));
-        }
-
-        // ! As the Journal draws it: the method, the status, the time taken, then the rest.
-        if let Some(method) = &self.method {
-            line.push_str(&format!("{method} "));
-        }
-
-        if let Some(status) = self.status {
-            line.push_str(&format!("{status} "));
-        }
-
-        line.push_str(&format!("{} ms ", self.duration_ms));
-        line.push_str(self.kind.as_str());
-
-        if !self.target.is_empty() {
-            line.push_str(&format!(" {}", self.target));
-        }
-
-        if let Some(socket) = self.socket {
-            line.push_str(&format!(" {}", socket.as_str()));
-        }
-
-        if self.failed() {
-            line.push_str(&format!(" {}", self.outcome.as_str()));
-        }
-
-        if let Some(detail) = &self.detail {
-            line.push_str(&format!(" ({detail})"));
-        }
-
-        if let Some(group) = &self.group {
-            line.push_str(&format!(
-                " ×{} until {}, max {} ms",
-                group.count,
-                group.until.to_zoned(zone.clone()).strftime("%H:%M"),
-                group.max_ms
-            ));
-        }
-
-        line
     }
 }
 

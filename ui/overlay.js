@@ -3,7 +3,7 @@
 // relative import, from either tree, is looked up in the app first, then in the
 // kit. A shared component thus reaches the app's own icons, texts and API.
 
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync, watch } from "node:fs";
 import nodePath from "node:path";
 
 const EXTENSIONS = ["", ".ts", ".js", ".svelte", ".svelte.ts", "/index.ts", "/index.js"];
@@ -76,14 +76,36 @@ export const overlay = (roots, { path = nodePath, isFile = fileExists } = {}) =>
   return { resolve };
 };
 
+const kitIn = (lockfile) =>
+  JSON.parse(readFileSync(lockfile, "utf8")).packages["node_modules/miner-kit"]?.integrity;
+
 export const uiOverlay = (roots) => {
   const { resolve } = overlay(roots);
+  const app = nodePath.join(roots[0], "..", "..");
 
   return {
     name: "miner-kit-ui-overlay",
     enforce: "pre",
+    // ! Another commit checked out names another kit in `package-lock.json` and leaves
+    // `node_modules` as it was: the dashboard would be built with the wrong half of the pair.
+    buildStart() {
+      const installed = nodePath.join(app, "node_modules", ".package-lock.json");
+
+      if (kitIn(nodePath.join(app, "package-lock.json")) !== kitIn(installed)) {
+        this.error("node_modules holds another miner-kit than package-lock.json names: run npm ci");
+      }
+    },
     resolveId(spec, importer) {
       return resolve(spec, importer);
+    },
+    // ! Vite watches nothing under `node_modules`, where npm installs the kit: a kit file changed
+    // there while `npm run dev` runs is announced here, and the page follows it like the app's own.
+    configureServer({ watcher }) {
+      for (const root of roots.filter((dir) => dir.includes("node_modules"))) {
+        watch(root, { recursive: true, persistent: false }, (_event, file) => {
+          watcher.emit("change", nodePath.join(root, file));
+        });
+      }
     },
   };
 };

@@ -205,18 +205,6 @@ export const showSpotlight = async (
   return element;
 };
 
-// ! A target by its visible text, for parts with no stable attribute.
-export const spotlightByText =
-  (selector: string, text: string | RegExp): (() => Element | null) =>
-  () =>
-    Array.from(document.querySelectorAll(selector)).find((element) => {
-      const content = element.textContent.trim();
-      const box = element.getBoundingClientRect();
-      const matches = typeof text === "string" ? content.includes(text) : text.test(content);
-
-      return matches && box.width > 0 && box.height > 0;
-    }) ?? null;
-
 // ! The closest ancestor matching `selector` of a target found another way (a field's own card).
 export const spotlightAround =
   (target: () => Element | null, selector: string): (() => Element | null) =>

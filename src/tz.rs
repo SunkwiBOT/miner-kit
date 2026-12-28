@@ -44,23 +44,15 @@ pub fn next_minutes_of_day(now: Timestamp, time_zone: &str, minutes: u16) -> Opt
     Some(next.timestamp())
 }
 
-// ! The zone exported reports are formatted in: `AUTO` is the process's own
+// ! The zone the app's messages are written in: `AUTO` is the process's own
 // zone (`TZ`, else the system's), which is what makes a Docker image's `TZ=`
-// reach the reports; any other value is an IANA name, UTC when unknown.
+// reach them; any other value is an IANA name, UTC when unknown.
 pub fn display(time_zone: &str) -> TimeZone {
     if time_zone == AUTO {
         TimeZone::system()
     } else {
         parse(time_zone).unwrap_or(TimeZone::UTC)
     }
-}
-
-// ! Carries the UTC offset so exported lines stay unambiguous across a
-// daylight-saving change.
-pub fn format_local(at: Timestamp, zone: &TimeZone) -> String {
-    at.to_zoned(zone.clone())
-        .strftime("%Y-%m-%d %H:%M:%S %:z")
-        .to_string()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

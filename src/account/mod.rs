@@ -10,7 +10,6 @@ pub mod site;
 pub mod site_events;
 pub mod stats;
 pub mod status;
-mod steam;
 mod tokens;
 
 use std::time::Duration;
@@ -19,10 +18,10 @@ use url::Url;
 
 pub use crate::http::Route;
 
+pub use api::read_json;
 pub use error::Error;
 pub use installation::{InstallationInfo, Profile};
 pub use session::{ConnectionState, DeviceAuthorization, Session};
-pub use steam::{SteamLink, SteamLinkGame, SteamLinks};
 pub use tokens::{AccessToken, StoreError, TokenPair, TokenStore};
 
 pub const MINER_SCOPES: &[&str] = &["profile:read", "stats:write"];

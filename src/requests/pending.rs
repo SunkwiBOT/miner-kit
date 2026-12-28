@@ -1,7 +1,6 @@
 use std::time::Instant;
 
 use reqwest::StatusCode;
-use serde_json::Value;
 
 use super::log::Done;
 use super::{RequestKind, RequestLog, RequestOutcome, SocketEvent};
@@ -21,26 +20,6 @@ pub trait RequestFailure {
 
 fn millis(started: Instant) -> u64 {
     u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX)
-}
-
-fn graphql_error(body: &Value) -> Option<String> {
-    let first = |item: &Value| {
-        item.get("errors")
-            .and_then(Value::as_array)
-            .and_then(|errors| errors.first())
-            .map(|error| {
-                error
-                    .get("message")
-                    .and_then(Value::as_str)
-                    .unwrap_or_default()
-                    .to_owned()
-            })
-    };
-
-    match body {
-        Value::Array(items) => items.iter().find_map(first),
-        _ => first(body),
-    }
 }
 
 #[must_use = "a request is recorded only once it is finished"]
@@ -94,7 +73,7 @@ impl<K: RequestKind> Pending<K> {
         self
     }
 
-    fn finish(self, outcome: RequestOutcome, status: Option<u16>, detail: Option<String>) {
+    pub fn finish(self, outcome: RequestOutcome, status: Option<u16>, detail: Option<String>) {
         let duration_ms = millis(self.started);
 
         self.log.record(Done {
@@ -126,18 +105,6 @@ impl<K: RequestKind> Pending<K> {
         };
 
         self.finish(outcome, Some(status.as_u16()), None);
-    }
-
-    // ! A GraphQL API may add an error next to the data when it could not read
-    // one field: only one failing the call counts.
-    pub fn graphql(self, status: StatusCode, body: &Value, failed: bool) {
-        let outcome = if failed {
-            RequestOutcome::Graphql
-        } else {
-            RequestOutcome::Ok
-        };
-
-        self.finish(outcome, Some(status.as_u16()), graphql_error(body));
     }
 
     pub fn closed(self, reason: &str) {

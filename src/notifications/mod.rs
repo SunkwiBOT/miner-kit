@@ -16,7 +16,7 @@ mod telegram;
 mod webhook;
 
 pub use browser::BrowserNotice;
-pub use discord::{Embed, EmbedAuthor, EmbedField, EmbedFooter, EmbedMedia};
+pub use discord::Embed;
 pub use format::{
     DropMilestones, Line, Mark, Mention, MilestoneStep, NotificationFormat, NotificationMode,
     Style, TemplateProblem, Topic,

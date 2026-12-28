@@ -11,5 +11,4 @@ export {
   Root as Popover,
   Content as PopoverContent,
   Trigger as PopoverTrigger,
-  Portal as PopoverPortal,
 };

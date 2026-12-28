@@ -325,7 +325,9 @@ impl Session {
         read_json::<MeResponse>(response).await.map(|me| me.account)
     }
 
-    pub(crate) async fn send(
+    // ! What only one app's site offers is read through this: `path` is under
+    // the product API, and a refusal is an error.
+    pub async fn send(
         &self,
         method: Method,
         path: &str,

@@ -27,10 +27,6 @@ pub fn url_target(url: &Url) -> String {
     format!("{host}/{}", path.join("/"))
 }
 
-pub fn host_target(url: &Url) -> String {
-    url.host_str().unwrap_or_default().to_owned()
-}
-
 pub fn address_target(address: &str) -> String {
     Url::parse(address)
         .map(|url| url_target(&url))

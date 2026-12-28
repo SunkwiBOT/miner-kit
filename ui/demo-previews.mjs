@@ -3,7 +3,7 @@
 // Journal (`src/lib/demo/demo-preview-data.ts`), then has the miner's own code render them
 // (`miner-core/examples/export-demo-previews.rs`), so each demo account previews its own campaign,
 // channel and latest events.
-// Usage, from the app's root: node vendor/miner-kit/ui/demo-previews.mjs [output folder, default the
+// Usage, from the app's root: node node_modules/miner-kit/ui/demo-previews.mjs [output folder, default the
 // app's committed previews]
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";

@@ -184,7 +184,7 @@ fn client(config: &Config, route: &Route) -> Result<Option<reqwest::Client>, Err
         .transpose()
 }
 
-pub(crate) async fn read_json<T: DeserializeOwned>(response: Response) -> Result<T, Error> {
+pub async fn read_json<T: DeserializeOwned>(response: Response) -> Result<T, Error> {
     let body = response.bytes().await.map_err(Error::Transport)?;
 
     // ! Only the position: serde's message quotes the offending value, which

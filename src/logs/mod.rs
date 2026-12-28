@@ -4,14 +4,14 @@ mod install;
 mod layer;
 mod redact;
 
-pub use buffer::{LogBuffer, LogFilter, LogPage, CAPACITY};
+pub use buffer::{LogBuffer, LogFilter, CAPACITY};
 pub use files::{
     close_file_writer, daily_files, keep_file_writer, log_files, log_panics, open_log_file,
-    FileWriter, LogFile, LogFileError, LOG_FILES_KEPT,
+    LogFile, LogFileError,
 };
 pub use install::install;
 pub use layer::LogLayer;
-pub use redact::{Redacted, RedactedLine, Redactor, Rule};
+pub use redact::{Redacted, Redactor, Rule};
 
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
