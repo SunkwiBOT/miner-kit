@@ -52,6 +52,7 @@ type FeedType = {
   loading: boolean;
   loadingMore: boolean;
   problem: ErrorApiMessage | null;
+  answered: boolean;
   hasMore: boolean;
   refresh: () => Promise<void>;
   loadMore: () => Promise<void>;
@@ -160,10 +161,10 @@ export class JournalFeed {
   );
   readonly loadingMore = $derived(this.#sources.some((source) => source.feed.loadingMore));
   readonly hasMore = $derived(this.#sources.some((source) => source.feed.hasMore));
-  // ! Why a source that has nothing to show has nothing, the others shown or not. A refresh that
-  // fails over rows already read is a passing failure: the next one comes by itself.
+  // ! Why a source never read has nothing to show, the others shown or not. A refresh that fails
+  // once it was read, rows or not, is a passing failure: the next one comes by itself.
   readonly problem = $derived(
-    this.#sources.find(({ feed }) => feed.problem && feed.items.length === 0)?.feed.problem ?? null,
+    this.#sources.find(({ feed }) => feed.problem && !feed.answered)?.feed.problem ?? null,
   );
 
   constructor(queries: JournalQueriesType) {

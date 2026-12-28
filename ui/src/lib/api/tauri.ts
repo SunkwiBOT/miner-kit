@@ -85,7 +85,10 @@ export type ExportPredictionsResultType = {
 // ! The kit's commands, then the app's own (`platform/api.ts`).
 export type TauriCommandsType = PlatformTauriCommandsType & {
   [TauriCommand.SNAPSHOT]: { args: undefined; result: SnapshotResponseType };
-  [TauriCommand.COMMAND]: { args: { command: CommandType }; result: null };
+  [TauriCommand.COMMAND]: {
+    args: { command: CommandType };
+    result: { pending: boolean } | null;
+  };
   [TauriCommand.START_ACCOUNT_SIGN_IN]: {
     args: undefined;
     result: AccountSignInResponseType;

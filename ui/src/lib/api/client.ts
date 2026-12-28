@@ -219,9 +219,9 @@ export const transport = async <K extends RoutedCommandType>(
 export const fetchSnapshot = async (): Promise<SnapshotType> =>
   (await transport(TauriCommand.SNAPSHOT, {})).snapshot;
 
-export const sendCommand = async (command: CommandType): Promise<void> => {
-  await transport(TauriCommand.COMMAND, { data: command }, { command });
-};
+// ! `true`: taken, its effect still to come; the snapshot tells it.
+export const sendCommand = async (command: CommandType): Promise<boolean> =>
+  (await transport(TauriCommand.COMMAND, { data: command }, { command }))?.pending === true;
 
 export const startAccountSignIn = async (): Promise<AccountSignInType<ErrorApiMessage>> =>
   (await transport(TauriCommand.START_ACCOUNT_SIGN_IN, {})).sign_in;

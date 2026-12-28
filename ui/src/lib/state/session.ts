@@ -10,6 +10,7 @@ import {
 import { RECONNECT_DELAY_MAX_MS, RECONNECT_DELAY_MIN_MS } from "../api/api.constants";
 import { isTauri } from "../api/tauri";
 import type { UnsubscribeType } from "../api/tauri";
+import { CommandName } from "../bindings/CommandName";
 import type { CommandType } from "../bindings/CommandType";
 import { ErrorApiMessage } from "../bindings/ErrorApiMessage";
 import { EventKind } from "../bindings/EventKind";
@@ -46,7 +47,13 @@ import { followSnapshotAccounts, followViewMemory, startRouting } from "./router
 import { SCROLL_IDLE_MS, scrolling } from "./scrolling";
 import { closeSheets } from "./sheets";
 import { showShared } from "./snapshot-share";
-import { LIVE_EVENTS_MAX, RELOAD_WAIT_MS, SCROLL_HOLD_MAX_MS, ToastKind } from "./state.constants";
+import {
+  CommandOutcome,
+  LIVE_EVENTS_MAX,
+  RELOAD_WAIT_MS,
+  SCROLL_HOLD_MAX_MS,
+  ToastKind,
+} from "./state.constants";
 import { dismissToasts, failureToast, toast } from "./toasts";
 import { forgetViewMemory } from "./view-memory";
 import { PLATFORM_EVENT_TOASTS, PLATFORM_LISTENERS, platformSignIn } from "../../platform/session";
@@ -249,13 +256,13 @@ export const reportFailure = (e: unknown): boolean => {
 };
 
 // ! An account command waits for the pending save, then drops the copy kept: some (`SET_ACCOUNT_SETTINGS`) change the settings.
-export const run = async (command: CommandType, success?: string): Promise<boolean> => {
+const send = async (command: CommandType, success?: string): Promise<CommandOutcome> => {
   try {
     if ("account_id" in command) {
       await settleSettings(command.account_id);
     }
 
-    await sendCommand(command);
+    const pending = await sendCommand(command);
 
     if ("account_id" in command && forgetSavedSettings(command.account_id)) {
       await refresh();
@@ -265,13 +272,24 @@ export const run = async (command: CommandType, success?: string): Promise<boole
       toast(ToastKind.SUCCESS, success);
     }
 
-    return true;
+    return pending ? CommandOutcome.PENDING : CommandOutcome.DONE;
   } catch (e: unknown) {
     reportFailure(e);
 
-    return false;
+    return CommandOutcome.FAILED;
   }
 };
+
+export const run = async (command: CommandType, success?: string): Promise<boolean> =>
+  (await send(command, success)) !== CommandOutcome.FAILED;
+
+// ! `true` once the account holds the reward: a claim taken and not delivered yet is left to the snapshot.
+export const claimReward = async (accountId: string, instanceId: string): Promise<boolean> =>
+  (await send({
+    command: CommandName.CLAIM_DROP,
+    account_id: accountId,
+    drop_instance_id: instanceId,
+  })) === CommandOutcome.DONE;
 
 export const checkSession = async (): Promise<boolean> => {
   try {

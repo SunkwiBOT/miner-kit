@@ -4,7 +4,6 @@
   import { AccountStatus } from "../../lib/bindings/AccountStatus";
   import type { AccountSnapshotType } from "../../lib/bindings/AccountSnapshotType";
   import type { CampaignType } from "../../lib/bindings/CampaignType";
-  import { CommandName } from "../../lib/bindings/CommandName";
   import { campaignsOf } from "../../lib/catalogue/catalogue.svelte";
   import { t } from "../../lib/i18n/i18n.svelte";
   import { shownApart } from "../../lib/state/page-views";
@@ -12,7 +11,7 @@
   import { InventoryTab, INVENTORY_TAB_PARAM } from "../../lib/accounts/accounts.constants";
   import { openTab, showTab } from "../../lib/state/router";
   import { openCampaignSheet } from "../../lib/state/sheets";
-  import { run } from "../../lib/state/session";
+  import { claimReward } from "../../lib/state/session";
   import { ToastKind } from "../../lib/state/state.constants";
   import { toast } from "../../lib/state/toasts";
   import { accountPerson, personMarker, strong } from "../../lib/text.utils";
@@ -61,13 +60,7 @@
   const claim = async (instanceId: string): Promise<void> => {
     claiming = instanceId;
 
-    if (
-      await run({
-        command: CommandName.CLAIM_DROP,
-        account_id: account.id,
-        drop_instance_id: instanceId,
-      })
-    ) {
+    if (await claimReward(account.id, instanceId)) {
       markClaimed(instanceId);
     }
 
@@ -81,13 +74,8 @@
     for (const { drop } of claimable) {
       if (drop.instance_id) {
         const instanceId = drop.instance_id;
-        const claimedOne = await run({
-          command: CommandName.CLAIM_DROP,
-          account_id: account.id,
-          drop_instance_id: instanceId,
-        });
 
-        if (claimedOne) {
+        if (await claimReward(account.id, instanceId)) {
           markClaimed(instanceId);
           done += 1;
         }

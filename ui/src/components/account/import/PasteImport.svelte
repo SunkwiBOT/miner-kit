@@ -51,7 +51,14 @@
   let checking = $state(false);
   let problem = $state("");
   let entries = $state<EntryType[]>([]);
-  const found = $derived(entries.flatMap((e) => (e.channel ? [e.channel] : [])));
+
+  // ! The name and the address of one channel can both be typed.
+  const found = $derived([
+    ...new Map(
+      entries.flatMap((e) => (e.channel ? [[e.channel.login, e.channel] as const] : [])),
+    ).values(),
+  ]);
+
   const done = $derived(entries.filter((e) => e.status !== ImportEntryStatus.PENDING).length);
 
   const failed = $derived(
@@ -65,6 +72,12 @@
   );
 
   const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+  // ! A channel answers with its address, which can differ from the name typed.
+  const typedChannel = (channels: ChannelType[], typed: string): ChannelType | null =>
+    channels.find((c) => c.login === typed) ??
+    channels.find((c) => c.display_name.toLowerCase() === typed) ??
+    null;
 
   const settle = async (
     index: number,
@@ -130,7 +143,7 @@
         rememberChannels(result.channels);
 
         for (const item of batch) {
-          const channel = result.channels.find((c) => c.login === item.login) ?? null;
+          const channel = typedChannel(result.channels, item.login);
           const status = result.unchecked.includes(item.login)
             ? ImportEntryStatus.UNCHECKED
             : !channel

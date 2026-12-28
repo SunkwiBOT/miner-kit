@@ -136,33 +136,16 @@ impl Verdict {
     }
 }
 
-fn max_by_f64(
+fn max_by<K: PartialOrd>(
     outcomes: &[PredictionOutcome],
-    score: impl Fn(&PredictionOutcome) -> f64,
+    key: impl Fn(&PredictionOutcome) -> K,
 ) -> Option<usize> {
-    let mut best: Option<(usize, f64)> = None;
-
-    for (index, outcome) in outcomes.iter().enumerate() {
-        let value = score(outcome);
-
-        if best.is_none_or(|(_, b)| value > b) {
-            best = Some((index, value));
-        }
-    }
-
-    best.map(|(index, _)| index)
-}
-
-fn max_by_i64(
-    outcomes: &[PredictionOutcome],
-    key: impl Fn(&PredictionOutcome) -> i64,
-) -> Option<usize> {
-    let mut best: Option<(usize, i64)> = None;
+    let mut best: Option<(usize, K)> = None;
 
     for (index, outcome) in outcomes.iter().enumerate() {
         let value = key(outcome);
 
-        if best.is_none_or(|(_, b)| value > b) {
+        if best.as_ref().is_none_or(|(_, b)| value > *b) {
             best = Some((index, value));
         }
     }
@@ -182,15 +165,15 @@ pub fn select_outcome(
         if index < outcomes.len() {
             Some(index)
         } else {
-            max_by_f64(outcomes, |o| o.odds)
+            max_by(outcomes, |o| o.odds)
         }
     };
 
     let index = match settings.strategy {
-        Strategy::MostVoted => max_by_i64(outcomes, |o| o.total_users),
-        Strategy::HighOdds => max_by_f64(outcomes, |o| o.odds),
-        Strategy::Percentage => max_by_f64(outcomes, |o| o.odds_percentage),
-        Strategy::SmartMoney => max_by_i64(outcomes, |o| o.top_points),
+        Strategy::MostVoted => max_by(outcomes, |o| o.total_users),
+        Strategy::HighOdds => max_by(outcomes, |o| o.odds),
+        Strategy::Percentage => max_by(outcomes, |o| o.odds_percentage),
+        Strategy::SmartMoney => max_by(outcomes, |o| (o.top_points, o.top_sum)),
         Strategy::Number1 => numbered(0),
         Strategy::Number2 => numbered(1),
         Strategy::Number3 => numbered(2),
@@ -237,7 +220,7 @@ fn select_rule(outcomes: &[PredictionOutcome], rules: &[BetRule]) -> Option<(usi
         .enumerate()
         .filter(|(_, outcome)| outcome.total_points > 0)
         .min_by_key(|(_, outcome)| outcome.total_points)?;
-    let most = max_by_i64(outcomes, |o| o.total_points)?;
+    let most = max_by(outcomes, |o| o.total_points)?;
 
     rules.iter().enumerate().find_map(|(line, rule)| {
         let (side, fits) = match rule.when {
@@ -303,7 +286,7 @@ fn most_for_odds(event: &PredictionEvent, index: usize, odds: f64, own: &[(&str,
 // ! Both platforms show each side's share of the points, not of the people, so Smart
 // follows the points.
 fn select_smart(outcomes: &[PredictionOutcome], gap: u8) -> Option<(usize, Pick)> {
-    let majority = max_by_i64(outcomes, |o| o.total_points)?;
+    let majority = max_by(outcomes, |o| o.total_points)?;
     let share = outcomes[majority].odds_percentage;
     let runner_up = outcomes
         .iter()
@@ -313,7 +296,7 @@ fn select_smart(outcomes: &[PredictionOutcome], gap: u8) -> Option<(usize, Pick)
         .reduce(f64::max);
 
     if runner_up.is_some_and(|runner_up| share - runner_up < f64::from(gap)) {
-        let best = max_by_f64(outcomes, |o| o.odds)?;
+        let best = max_by(outcomes, |o| o.odds)?;
 
         return Some((
             best,

@@ -17,6 +17,10 @@ pub struct PredictionOutcome {
     pub total_users: i64,
     pub total_points: i64,
     pub top_points: i64,
+    // ! The top bets the platform lists, added up: it caps a single bet, so the biggest ones of
+    // two sides are often equal.
+    #[serde(default)]
+    pub top_sum: i64,
     #[serde(default)]
     pub percentage_users: f64,
     #[serde(default)]

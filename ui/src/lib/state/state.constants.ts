@@ -138,6 +138,12 @@ export enum ChangeKind {
   SETTINGS_IMPORTED = "SETTINGS_IMPORTED",
 }
 
+export enum CommandOutcome {
+  DONE = "DONE",
+  PENDING = "PENDING",
+  FAILED = "FAILED",
+}
+
 export enum ToastKind {
   INFO = "INFO",
   SUCCESS = "SUCCESS",

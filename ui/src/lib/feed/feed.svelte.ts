@@ -10,6 +10,8 @@ export class PagedFeed<QueryType, ItemType, CursorType> {
   loading = $state(true);
   loadingMore = $state(false);
   problem = $state<ErrorApiMessage | null>(null);
+  // ! Whether the query shown was answered once: a list read well may hold nothing.
+  answered = $state(false);
 
   #cursor = $state<CursorType | null>(null);
   readonly hasMore = $derived(this.#cursor !== null);
@@ -39,6 +41,7 @@ export class PagedFeed<QueryType, ItemType, CursorType> {
         this.items = [];
         this.#cursor = null;
         this.problem = null;
+        this.answered = false;
         this.loading = true;
         this.loadingMore = false;
       }
@@ -90,6 +93,7 @@ export class PagedFeed<QueryType, ItemType, CursorType> {
 
       this.items = [...page.items, ...older];
       this.problem = null;
+      this.answered = true;
 
       if (older.length === 0) {
         this.#cursor = page.next;
