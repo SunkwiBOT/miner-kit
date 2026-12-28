@@ -244,7 +244,7 @@ async fn shut_down<S: RemoteServer>(running: Option<Running<S>>) {
 // still never reaches it: the `Host` check of the local mode stands.
 fn tokens_only_access() -> Access {
     Access::Local {
-        password: String::new(),
+        password: "".into(),
         ingress: false,
         ingress_trust: false,
         allowed_hosts: Vec::new(),

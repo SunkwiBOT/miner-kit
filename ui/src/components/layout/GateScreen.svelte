@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import AppLogo from "../ui/AppLogo.svelte";
+  import RichText from "../ui/RichText.svelte";
 
   // ! Every screen shown instead of the dashboard (its password, the vault's, a server that does
   // not answer, a startup problem): one card, the app's mark, its title and sentence, then what it
@@ -29,7 +30,7 @@
       <h1 class="text-xl font-semibold">{title}</h1>
       {@render badge?.()}
     </div>
-    <p class="text-hint text-muted-foreground">{text}</p>
+    <p class="text-hint text-muted-foreground"><RichText {text} /></p>
     {@render children()}
   </div>
 </div>

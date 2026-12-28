@@ -295,6 +295,9 @@ export const checkSession = async (): Promise<boolean> => {
   try {
     const status = await fetchAuthStatus();
 
+    // ! A server started again may ask for a first password, or now have one set.
+    app.auth.password = status.password;
+
     if (!status.authorized) {
       sessionEnded();
     }
@@ -417,6 +420,39 @@ const readAuth = async (): Promise<void> => {
   }
 };
 
+// ! The password just given was accepted.
+export const enterDashboard = async (): Promise<void> => {
+  await readAuth();
+
+  if (app.auth.authorized) {
+    await connect();
+
+    return;
+  }
+
+  // ! A cross-site frame can have its `POST` accepted (204) yet never keep the cookie the browser
+  // refused to store: say why instead of a silent loop back to the same screen.
+  if (window.self !== window.top) {
+    toast(ToastKind.INFO, t.auth_blocked_in_frame(), {
+      action: {
+        label: t.action_open_in_new_tab(),
+        icon: IconName.LOG_IN,
+        external: true,
+        run: () => window.open(window.location.href, "_blank", "noopener,noreferrer"),
+      },
+    });
+  }
+};
+
+// ! Reads how the server lets one in, then goes in when already signed in.
+export const openDashboard = async (): Promise<void> => {
+  await readAuth();
+
+  if (app.auth.authorized) {
+    await connect();
+  }
+};
+
 export const start = async (): Promise<void> => {
   app.startupProblem = await fetchStartupProblem();
 
@@ -434,9 +470,5 @@ export const start = async (): Promise<void> => {
     logWarning("desktop details unavailable", e);
   }
 
-  await readAuth();
-
-  if (app.auth.authorized) {
-    await connect();
-  }
+  await openDashboard();
 };

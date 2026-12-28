@@ -11,24 +11,25 @@ use std::time::Duration;
 
 use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::extract::ws::WebSocketUpgrade;
-use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Request, State};
+use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, MatchedPath, Request, State};
 use axum::http::request::Parts;
-use axum::http::{header, HeaderMap, HeaderName, StatusCode};
+use axum::http::{header, HeaderMap, HeaderName, Method, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use jiff::Timestamp;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
-use subtle::ConstantTimeEq;
 
 use super::access::{Access, Refusal};
 use super::attempts::{SignIn, SignInAttempts};
+use super::password::{ChoiceStore, PasswordProof, PasswordRefusal, CHOOSE_FILE};
 use super::sessions::{SessionLease, Sessions, SESSION_MAX_AGE};
 use crate::local_api::{Permission, Permissions, LOCAL_TOKEN_PREFIX};
 
 pub const WRONG_PASSWORD_DELAY: Duration = Duration::from_millis(500);
+// ! What a try is told when too many already wait to be hashed.
+const HASHING_RETRY: Duration = Duration::from_secs(2);
 pub const API_CACHE_CONTROL: &str = "no-store";
 
 // ! The dashboard's own sign-in (password, cookie or trusted proxy header)
@@ -106,7 +107,8 @@ pub enum TokenRefusal<C> {
     Denied(C),
 }
 
-pub trait Gate: Send + Sync + 'static {
+// ! `ChoiceStore`: what choosing the password changes in the app.
+pub trait Gate: ChoiceStore {
     // ! The app's error codes, as its dashboard reads them.
     type Code: Copy + Serialize + From<Refusal> + Send + Sync + 'static;
 
@@ -119,6 +121,18 @@ pub trait Gate: Send + Sync + 'static {
     const VAULT_LOCKED: Self::Code;
     // ! A `mkt_…` token on a route of `Callers::App`.
     const APP_ONLY: Self::Code;
+    // ! Nobody chose the dashboard's password yet: every route but the two below.
+    const PASSWORD_NOT_CHOSEN: Self::Code;
+    const PASSWORD_ALREADY_CHOSEN: Self::Code;
+    // ! Too short, or an example of the documentation.
+    const PASSWORD_TOO_WEAK: Self::Code;
+    // ! Changing a password set where the server is started.
+    const NOT_SUPPORTED: Self::Code;
+    const STORAGE_ERROR: Self::Code;
+
+    // ! What the page that asks for the first password calls: `GET` the state, `POST` the choice.
+    const AUTH_PATH: &'static str;
+    const CHOOSE_PASSWORD_PATH: &'static str;
 
     fn status(code: Self::Code) -> StatusCode;
 
@@ -222,15 +236,47 @@ pub fn bearer(headers: &HeaderMap) -> Option<&str> {
         .and_then(|value| value.strip_prefix("Bearer "))
 }
 
-// ! Hashed first: two values of one length, so the time taken tells nothing,
-// not even the password's length. An empty password (a token-only server)
-// matches nothing.
-pub fn password_matches(expected: &str, given: &str) -> bool {
-    let set = !expected.is_empty();
-    let expected: [u8; 32] = Sha256::digest(expected.as_bytes()).into();
-    let given: [u8; 32] = Sha256::digest(given.as_bytes()).into();
+enum Tried {
+    Right(PasswordProof),
+    Wrong,
+    LockedOut(Duration),
+}
 
-    set & bool::from(expected.ct_eq(&given))
+// ! One try of the dashboard's password, from its form or a bearer. The lockout comes before the
+// hash: a visitor locked out, or one too many in the queue, is answered without the password being
+// looked at nor hashed.
+async fn try_password<G: Gate>(gate: &G, client: ClientAddress, given: &str) -> Tried {
+    let password = gate.access().password();
+    let alone = if password.needs_hashing() {
+        Some(gate.attempts().alone(client.visitor).await)
+    } else {
+        None
+    };
+
+    if let Some(retry_after) = gate.attempts().locked_out(client.visitor) {
+        return Tried::LockedOut(retry_after);
+    }
+
+    let Some(turn) = password.turn().await else {
+        return Tried::LockedOut(HASHING_RETRY);
+    };
+    let proof = password.matches(given, turn).await;
+    let tried = gate
+        .attempts()
+        .attempt(client.visitor, client.connection, proof.is_some())
+        .await;
+
+    drop(alone);
+
+    match (tried, proof) {
+        (SignIn::LockedOut { retry_after }, _) => Tried::LockedOut(retry_after),
+        (SignIn::Accepted, Some(proof)) => Tried::Right(proof),
+        (SignIn::Accepted | SignIn::Refused, _) => {
+            tokio::time::sleep(WRONG_PASSWORD_DELAY).await;
+
+            Tried::Wrong
+        }
+    }
 }
 
 pub enum Verdict<C> {
@@ -250,6 +296,10 @@ pub async fn authorize<G: Gate>(
         return bearer_verdict(gate, headers, client, required)
             .await
             .unwrap_or(Verdict::Refused);
+    }
+
+    if gate.access().password().to_choose() {
+        return Verdict::Refused;
     }
 
     // ! Admission already checked the trusted-proxy path (socket, HTTPS,
@@ -301,23 +351,23 @@ async fn bearer_verdict<G: Gate>(
         return Some(Verdict::Refused);
     }
 
-    let matches = password_matches(gate.access().password(), given);
+    Some(match try_password(gate, client, given).await {
+        Tried::Right(proof) => {
+            let lease = gate.sessions().bearer().await;
 
-    Some(
-        match gate
-            .attempts()
-            .attempt(client.visitor, client.connection, matches)
-            .await
-        {
-            SignIn::Accepted => Verdict::Allowed(gate.sessions().bearer().await, DASHBOARD_GRANT),
-            SignIn::Refused => {
-                tokio::time::sleep(WRONG_PASSWORD_DELAY).await;
+            // ! Looked at again once the session exists, like a token below: a change that ended
+            // the sessions just before this one was added would otherwise leave it open.
+            if gate.access().password().holds(proof) {
+                Verdict::Allowed(lease, DASHBOARD_GRANT)
+            } else {
+                gate.sessions().revoke_bearer().await;
 
                 Verdict::Refused
             }
-            SignIn::LockedOut { retry_after } => Verdict::LockedOut(retry_after),
-        },
-    )
+        }
+        Tried::Wrong => Verdict::Refused,
+        Tried::LockedOut(retry_after) => Verdict::LockedOut(retry_after),
+    })
 }
 
 async fn token_verdict<G: Gate>(
@@ -407,6 +457,9 @@ pub async fn admit<G: Gate>(
 
             failure::<G>(G::CROSS_SITE_REQUEST)
         }
+        Ok(_) if access.password().to_choose() && !answers_before_the_choice::<G>(&request) => {
+            failure::<G>(G::PASSWORD_NOT_CHOSEN)
+        }
         Ok((visitor, header_trusted)) => {
             request.extensions_mut().insert(ClientAddress {
                 visitor,
@@ -424,6 +477,20 @@ pub async fn admit<G: Gate>(
             refusal_page(&*gate, request.headers(), request.uri().path(), code)
                 .unwrap_or_else(|| failure::<G>(code))
         }
+    }
+}
+
+// ! Until the password is chosen, a route is closed unless named here, so one added later is too.
+// No matched route: the page and its files, the same for everyone, or an address that is none.
+fn answers_before_the_choice<G: Gate>(request: &Request) -> bool {
+    let method = request.method();
+
+    match request.extensions().get::<MatchedPath>() {
+        None => method.is_safe(),
+        Some(route) if route.as_str() == G::AUTH_PATH => {
+            matches!(*method, Method::GET | Method::HEAD)
+        }
+        Some(route) => route.as_str() == G::CHOOSE_PASSWORD_PATH && method == Method::POST,
     }
 }
 
@@ -569,37 +636,144 @@ pub async fn login<G: Gate>(
         return failure::<G>(G::UNAUTHORIZED);
     }
 
-    let matches = password_matches(gate.access().password(), &body.password);
-
-    match gate
-        .attempts()
-        .attempt(client.visitor, client.connection, matches)
-        .await
-    {
-        SignIn::Accepted => {}
-        SignIn::Refused => {
-            tokio::time::sleep(WRONG_PASSWORD_DELAY).await;
-
-            return failure::<G>(G::WRONG_PASSWORD);
-        }
-        SignIn::LockedOut { retry_after } => return locked_out::<G>(retry_after),
+    match try_password(&*gate, client, &body.password).await {
+        Tried::Right(proof) => open_session(&*gate, client, &headers, proof).await,
+        Tried::Wrong => failure::<G>(G::WRONG_PASSWORD),
+        Tried::LockedOut(retry_after) => locked_out::<G>(retry_after),
     }
+}
 
-    if let Some(previous) = cookie_session(&headers, gate.cookie_name()) {
+async fn open_session<G: Gate>(
+    gate: &G,
+    client: ClientAddress,
+    headers: &HeaderMap,
+    proof: PasswordProof,
+) -> Response {
+    if let Some(previous) = cookie_session(headers, gate.cookie_name()) {
         gate.sessions().revoke(&previous).await;
     }
 
     let session = gate.sessions().create().await;
+
+    if !gate.access().password().holds(proof) {
+        gate.sessions().revoke(&session).await;
+
+        return failure::<G>(G::WRONG_PASSWORD);
+    }
+
     let cookie = gate.access().session_cookie(
         gate.cookie_name(),
         &session,
         SESSION_MAX_AGE,
-        &headers,
+        headers,
         client.connection,
         gate.framed_elsewhere(),
     );
 
     (StatusCode::NO_CONTENT, [(header::SET_COOKIE, cookie)]).into_response()
+}
+
+// ! The first visitor chooses the password and is signed in with it. A refused try counts like a
+// wrong password: nobody makes the server hash or compare for free.
+pub async fn choose_password<G: Gate>(
+    State(gate): State<Arc<G>>,
+    Extension(client): Extension<ClientAddress>,
+    headers: HeaderMap,
+    Body(body): Body<PasswordSignIn>,
+) -> Response {
+    if gate.tokens_only() {
+        return failure::<G>(G::UNAUTHORIZED);
+    }
+
+    if let Some(retry_after) = gate.attempts().locked_out(client.visitor) {
+        return locked_out::<G>(retry_after);
+    }
+
+    match gate
+        .access()
+        .password()
+        .choose(body.password, gate.clone())
+        .await
+    {
+        Ok(proof) => {
+            tracing::warn!(
+                target: "miner_server",
+                "the dashboard password was just chosen from {}. If it was not you, whoever did it may have left more than a password. New server: stop it and delete its whole data folder. Accounts in it: create an empty file named {CHOOSE_FILE} in the data folder, start again, choose yours at once (it revokes every local API token), then check the webhooks, the proxies, the notification targets and the site sign-in",
+                client.visitor.to_canonical()
+            );
+
+            open_session(&*gate, client, &headers, proof).await
+        }
+        Err(refusal @ (PasswordRefusal::AlreadyChosen | PasswordRefusal::TooWeak)) => {
+            match gate
+                .attempts()
+                .attempt(client.visitor, client.connection, false)
+                .await
+            {
+                SignIn::LockedOut { retry_after } => locked_out::<G>(retry_after),
+                SignIn::Accepted | SignIn::Refused => failure::<G>(password_refusal::<G>(refusal)),
+            }
+        }
+        Err(refusal) => failure::<G>(password_refusal::<G>(refusal)),
+    }
+}
+
+fn password_refusal<G: Gate>(refusal: PasswordRefusal) -> G::Code {
+    match refusal {
+        PasswordRefusal::AlreadyChosen => G::PASSWORD_ALREADY_CHOSEN,
+        PasswordRefusal::TooWeak => G::PASSWORD_TOO_WEAK,
+        PasswordRefusal::Replaced => G::WRONG_PASSWORD,
+        PasswordRefusal::Given => G::NOT_SUPPORTED,
+        PasswordRefusal::Storage(error) => {
+            tracing::error!("the dashboard password could not be kept: {error}");
+
+            G::STORAGE_ERROR
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PasswordChange {
+    pub current: String,
+    pub next: String,
+}
+
+// ! Behind `require_session`. Every other sign-in ends: whoever knew the former password signs in
+// again with the new one.
+pub async fn change_password<G: Gate>(
+    State(gate): State<Arc<G>>,
+    Extension(client): Extension<ClientAddress>,
+    headers: HeaderMap,
+    Body(body): Body<PasswordChange>,
+) -> Response {
+    let password = gate.access().password();
+
+    if password.given().is_some() {
+        return failure::<G>(G::NOT_SUPPORTED);
+    }
+
+    let proof = match try_password(&*gate, client, &body.current).await {
+        Tried::Right(proof) => proof,
+        Tried::Wrong => return failure::<G>(G::WRONG_PASSWORD),
+        Tried::LockedOut(retry_after) => return locked_out::<G>(retry_after),
+    };
+
+    if let Err(refusal) = password.change(proof, body.next).await {
+        return failure::<G>(password_refusal::<G>(refusal));
+    }
+
+    // ! Its own target keeps the visitor's address out of the logs the dashboard shows and copies.
+    tracing::info!(
+        target: "miner_server",
+        "the dashboard password was changed from {}: every other session was signed out",
+        client.visitor.to_canonical()
+    );
+    gate.sessions()
+        .end_signed_in(cookie_session(&headers, gate.cookie_name()).as_deref())
+        .await;
+
+    StatusCode::NO_CONTENT.into_response()
 }
 
 pub async fn logout<G: Gate>(

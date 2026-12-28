@@ -13,5 +13,6 @@ export const demoTransport = async (): Promise<unknown> => unreachable();
 export const demoSubscribe = (): (() => void) => unreachable();
 
 export const demoAuthStatus = (): AuthStatusType => unreachable();
+export const demoChoosePassword = (): void => unreachable();
 
 export const demoStartupProblem = (): StartupProblemType | null => unreachable();

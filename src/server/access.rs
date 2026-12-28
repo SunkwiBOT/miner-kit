@@ -11,6 +11,8 @@ use ipnet::IpNet;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
+use super::password::DashboardPassword;
+
 // ! The cookie's own name is per-install (`sessions::cookie_name`): never
 // read from here, only the request's `Path`, `Secure` and `SameSite` depend
 // on `Access`.
@@ -20,8 +22,8 @@ pub const HTTPS: &str = "https";
 // upgrade behind a TLS entrypoint (traefik/traefik#6388): the push channel
 // must not be refused for writing the TLS-equivalent value under its own name.
 pub const SECURE_WEBSOCKET_SCHEME: &str = "wss";
-// ! The dashboard password's shortest length: a remote-access session refuses
-// a shorter one, a server says it at start.
+// ! The dashboard password's shortest length: a remote-access session and the
+// first visitor's choice refuse a shorter one, a server says it at start.
 pub const PASSWORD_MIN_CHARS: usize = 12;
 // ! Set by the Home Assistant Supervisor's ingress proxy to the base path
 // the app is mounted under; scoping the cookie to it keeps it out of
@@ -96,7 +98,7 @@ pub enum Refusal {
 
 pub enum Access {
     Local {
-        password: String,
+        password: DashboardPassword,
         // ! Only ever true for the Home Assistant app itself: the
         // Supervisor's ingress proxy, known by its fixed peer address, is
         // then this app's front door. Anywhere else a device that happens to
@@ -128,7 +130,7 @@ pub enum Access {
         // ! Boxed: Url itself is 88 bytes, more than three times Access::Local
         // as a whole, which would otherwise trip clippy's large_enum_variant.
         url: Box<Url>,
-        password: String,
+        password: DashboardPassword,
         trusted_hops: usize,
         proxy_networks: Vec<IpNet>,
         // ! Only ever `Some` with an explicit `MINER_PROXY_NETWORKS`: env.rs
@@ -146,7 +148,7 @@ pub enum Access {
 }
 
 impl Access {
-    pub fn password(&self) -> &str {
+    pub fn password(&self) -> &DashboardPassword {
         match self {
             Self::Local { password, .. } | Self::Public { password, .. } => password,
         }

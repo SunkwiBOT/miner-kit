@@ -7,6 +7,7 @@
   import type { GlobalSettingsType } from "../../lib/bindings/GlobalSettingsType";
   import { InstallKind } from "../../lib/bindings/InstallKind";
   import type { SnapshotType } from "../../lib/bindings/SnapshotType";
+  import { PasswordOrigin } from "../../lib/bindings/PasswordOrigin";
   import { VaultMode } from "../../lib/bindings/VaultMode";
   import { minutes } from "../../lib/format.utils";
   import { t } from "../../lib/i18n/i18n.svelte";
@@ -32,7 +33,10 @@
   import { IconName } from "../../lib/icons.constants";
   import { MenuAlign } from "../ui/menu.constants";
   import { coreLimits } from "../../lib/state/limits";
-  import { FIELD_GRID_CLASSES, PASSWORD_ENV, PUBLIC_URL_ENV } from "./settings.constants";
+  import DashboardPassword from "./DashboardPassword.svelte";
+  import PasswordForm from "./PasswordForm.svelte";
+  import { PASSWORD_ENV, PUBLIC_URL_ENV } from "./settings.constants";
+  import type { PasswordSavedType } from "./settings.types";
 
   type SettingsSecurityPropsType = { snapshot: SnapshotType; draft: GlobalSettingsType };
 
@@ -64,66 +68,54 @@
     );
   });
 
+  const passwordOrigin = $derived.by(() => {
+    const passwordVariable = code(PASSWORD_ENV);
+
+    if (homeAssistant) {
+      return t.settings_dashboard_password_home_assistant({
+        appName: strong(APP_TITLE),
+        passwordVariable,
+      });
+    }
+
+    switch (app.auth.password.origin) {
+      case PasswordOrigin.TO_CHOOSE:
+      case PasswordOrigin.CHOSEN:
+        return t.settings_dashboard_password_chosen({ fileName: code(app.auth.password.file) });
+      case PasswordOrigin.GIVEN:
+        return t.settings_dashboard_password_hint({ passwordVariable });
+      case PasswordOrigin.GIVEN_OVER_CHOSEN:
+        return `${t.settings_dashboard_password_hint({ passwordVariable })} ${t.settings_dashboard_password_over_chosen({ passwordVariable })}`;
+    }
+  });
+
   let editing = $state(false);
-  let current = $state("");
-  let next = $state("");
-  let confirm = $state("");
   let removal = $state("");
-  let savingPassword = $state(false);
   let removingPassword = $state(false);
   let locking = $state(false);
 
-  const mismatch = $derived(confirm.length > 0 && next !== confirm);
+  const setPassword = (current: string | null, next: string | null): Promise<boolean> =>
+    run({ command: CommandName.SET_PASSPHRASE, current, next }, t.common_saved());
 
-  const canSave = $derived(
-    next.trim().length >= coreLimits().passphrase_min_chars &&
-      next === confirm &&
-      (!hasPassword || current.length > 0),
-  );
+  const savePassword = async (next: string, current: string): Promise<PasswordSavedType> => {
+    const done = await setPassword(hasPassword ? current : null, next);
 
-  const clearForms = (): void => {
-    current = "";
-    next = "";
-    confirm = "";
-    removal = "";
-  };
-
-  const startEditing = (): void => {
-    clearForms();
-    editing = true;
-  };
-
-  const cancelEditing = (): void => {
-    clearForms();
-    editing = false;
-  };
-
-  const changePassword = async (remove: boolean): Promise<void> => {
-    if (!remove && !canSave) {
-      return;
+    if (done) {
+      editing = false;
     }
 
-    if (remove) {
-      removingPassword = true;
-    } else {
-      savingPassword = true;
+    return { done };
+  };
+
+  const removePassword = async (event: SubmitEvent): Promise<void> => {
+    event.preventDefault();
+    removingPassword = true;
+
+    if (await setPassword(removal, null)) {
+      removal = "";
     }
 
-    const saved = await run(
-      {
-        command: CommandName.SET_PASSPHRASE,
-        current: hasPassword ? (remove ? removal : current) : null,
-        next: remove ? null : next,
-      },
-      t.common_saved(),
-    );
-
-    savingPassword = false;
     removingPassword = false;
-
-    if (saved) {
-      cancelEditing();
-    }
   };
 
   const lockNow = async (): Promise<void> => {
@@ -147,64 +139,15 @@
         />
       {/snippet}
       {#if !hasPassword || editing}
-        <form
-          class="flex flex-col gap-3"
-          onsubmit={(event) => {
-            event.preventDefault();
-            void changePassword(false);
-          }}
-        >
-          {#if hasPassword}
-            <FormField id="pw-current" label={t.settings_vault_current()}>
-              <SecretInput id="pw-current" bind:value={current} autocomplete="current-password" />
-            </FormField>
-          {/if}
-          <div class={FIELD_GRID_CLASSES}>
-            <FormField id="pw-new" label={t.security_new()}>
-              <SecretInput id="pw-new" bind:value={next} autocomplete="new-password" />
-            </FormField>
-            <FormField
-              id="pw-confirm"
-              label={t.security_confirm()}
-              error={mismatch ? t.settings_vault_mismatch() : undefined}
-            >
-              <SecretInput
-                id="pw-confirm"
-                aria-invalid={mismatch}
-                bind:value={confirm}
-                autocomplete="new-password"
-              />
-            </FormField>
-          </div>
-          {#if !mismatch}<span class="text-hint text-muted-foreground">
-              <RichText
-                text={t.security_rules({ minLength: strong(coreLimits().passphrase_min_chars) })}
-              />
-            </span>{/if}
-          <div class="flex flex-wrap justify-end gap-2">
-            {#if editing}
-              <TextButton
-                label={t.common_cancel()}
-                icon={IconName.X}
-                variant={ButtonVariant.OUTLINE}
-                size={ButtonSize.MD}
-                type={ButtonType.BUTTON}
-                disabled={savingPassword}
-                onclick={cancelEditing}
-              />
-            {/if}
-            <ActionButton
-              icon={IconName.LOCK}
-              label={hasPassword ? t.security_change() : t.security_enable()}
-              busyLabel={hasPassword ? t.security_changing() : t.security_enabling()}
-              busy={savingPassword}
-              disabled={!canSave}
-              variant={ButtonVariant.PRIMARY}
-              size={ButtonSize.MD}
-              type={ButtonType.SUBMIT}
-            />
-          </div>
-        </form>
+        <PasswordForm
+          asksCurrent={hasPassword}
+          minLength={coreLimits().passphrase_min_chars}
+          rules={t.security_rules({ minLength: strong(coreLimits().passphrase_min_chars) })}
+          label={hasPassword ? t.security_change() : t.security_enable()}
+          busyLabel={hasPassword ? t.security_changing() : t.security_enabling()}
+          onsave={savePassword}
+          oncancel={editing ? () => (editing = false) : undefined}
+        />
       {:else}
         <div class="flex flex-wrap gap-2">
           <ActionButton
@@ -225,16 +168,10 @@
             size={ButtonSize.MD}
             type={ButtonType.BUTTON}
             disabled={false}
-            onclick={startEditing}
+            onclick={() => (editing = true)}
           />
         </div>
-        <form
-          class="border-t pt-4"
-          onsubmit={(event) => {
-            event.preventDefault();
-            void changePassword(true);
-          }}
-        >
+        <form class="border-t pt-4" onsubmit={removePassword}>
           {#snippet removalInput()}
             <SecretInput id="pw-remove" bind:value={removal} autocomplete="current-password" />
           {/snippet}
@@ -257,19 +194,12 @@
       {/if}
     </Panel>
   {:else}
-    <Panel
-      title={t.auth_title()}
-      description={homeAssistant
-        ? t.settings_dashboard_password_home_assistant({
-            appName: strong(APP_TITLE),
-            passwordVariable: code(PASSWORD_ENV),
-          })
-        : t.settings_dashboard_password_hint({ passwordVariable: code(PASSWORD_ENV) })}
-    >
+    <Panel title={t.auth_title()} description={passwordOrigin}>
       {#snippet actions()}
         <Badge text={t.security_on()} meaning={BadgeMeaning.ACTIVE} icon={IconName.LOCK} />
       {/snippet}
 
+      {#if app.auth.password.origin === PasswordOrigin.CHOSEN}<DashboardPassword />{/if}
       {#if homeAssistant}
         {#if app.auth.ingress_trust}
           <p class="text-hint text-muted-foreground">

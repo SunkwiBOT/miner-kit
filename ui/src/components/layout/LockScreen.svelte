@@ -1,13 +1,16 @@
 <script lang="ts">
   import { CommandName } from "../../lib/bindings/CommandName";
-  import { fetchAuthStatus, sendCommand, signIn } from "../../lib/api/client";
+  import { sendCommand, signIn } from "../../lib/api/client";
   import { ErrorApiMessage } from "../../lib/bindings/ErrorApiMessage";
+  import { PasswordOrigin } from "../../lib/bindings/PasswordOrigin";
   import { describeError, toApiError } from "../../lib/errors/errors.utils";
   import { t } from "../../lib/i18n/i18n.svelte";
   import { ToastKind } from "../../lib/state/state.constants";
   import { app } from "../../lib/state/app.svelte";
-  import { connect, refresh, sessionEnded } from "../../lib/state/session";
+  import { checkSession, enterDashboard, refresh, sessionEnded } from "../../lib/state/session";
   import { toast } from "../../lib/state/toasts";
+  import { code } from "../../lib/text.utils";
+  import { PASSWORD_ENV } from "../settings/settings.constants";
   import ActionButton from "../ui/ActionButton.svelte";
   import FormField from "../ui/FormField.svelte";
   import SecretInput from "../ui/SecretInput.svelte";
@@ -26,27 +29,19 @@
 
   const dashboard = $derived(kind === LockKind.DASHBOARD);
 
-  const openDashboard = async (): Promise<void> => {
-    await signIn(password);
-
-    // ! A cross-site frame can have its `POST /api/auth` accepted (204) yet
-    // never keep the cookie the browser refused to store: say why instead
-    // of a silent loop back to this same screen.
-    if (window.self !== window.top && !(await fetchAuthStatus()).authorized) {
-      toast(ToastKind.INFO, t.auth_blocked_in_frame(), {
-        action: {
-          label: t.action_open_in_new_tab(),
-          icon: IconName.LOG_IN,
-          external: true,
-          run: () => window.open(window.location.href, "_blank", "noopener,noreferrer"),
-        },
-      });
-
-      return;
+  const wrongText = $derived.by(() => {
+    if (!dashboard) {
+      return t.unlock_wrong();
     }
 
-    app.auth = { ...app.auth, authorized: true, via_header: false, checked: true };
-    await connect();
+    return app.auth.password.origin === PasswordOrigin.GIVEN_OVER_CHOSEN
+      ? t.auth_wrong_over_chosen({ passwordVariable: code(PASSWORD_ENV) })
+      : t.auth_wrong();
+  });
+
+  const signInDashboard = async (): Promise<void> => {
+    await signIn(password);
+    await enterDashboard();
   };
 
   const unlockVault = async (): Promise<void> => {
@@ -60,7 +55,7 @@
     wrong = false;
 
     try {
-      await (dashboard ? openDashboard() : unlockVault());
+      await (dashboard ? signInDashboard() : unlockVault());
       password = "";
     } catch (e: unknown) {
       const error = toApiError(e);
@@ -72,6 +67,8 @@
         wrong = true;
       } else if (error.code === ErrorApiMessage.UNAUTHORIZED) {
         sessionEnded();
+      } else if (error.code === ErrorApiMessage.PASSWORD_NOT_CHOSEN) {
+        await checkSession();
       } else {
         toast(ToastKind.ERROR, t.action_failed(), { description: describeError(error) });
       }
@@ -89,7 +86,7 @@
     <FormField
       id="lock-password"
       label={dashboard ? t.auth_password() : t.unlock_passphrase()}
-      error={wrong ? (dashboard ? t.auth_wrong() : t.unlock_wrong()) : undefined}
+      error={wrong ? wrongText : undefined}
     >
       <SecretInput
         id="lock-password"

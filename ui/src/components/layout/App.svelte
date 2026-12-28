@@ -2,6 +2,7 @@
   import { accountName } from "../../lib/accounts/account-name";
   import { TooltipProvider } from "$lib/components/ui/tooltip";
   import { isTauri } from "../../lib/api/tauri";
+  import { PasswordOrigin } from "../../lib/bindings/PasswordOrigin";
   import { t } from "../../lib/i18n/i18n.svelte";
   import { noteActivity, noteReturn, watchSession } from "../../lib/state/autolock";
   import { loadCatalog, unbackedProgress } from "../../lib/catalogue/catalogue.svelte";
@@ -44,6 +45,7 @@
     loadPlatformData,
   } from "../../platform/page-views";
   import { APP_TITLE } from "../../platform/platform.constants";
+  import FirstPassword from "./FirstPassword.svelte";
   import LockScreen from "./LockScreen.svelte";
   import SheetHost from "./SheetHost.svelte";
   import StarPromptDialog from "./StarPromptDialog.svelte";
@@ -188,6 +190,8 @@
     <div class="grid h-full w-full place-items-center bg-background">
       <LoadingSkeleton rows={4} class="w-72" />
     </div>
+  {:else if dashboardLocked && app.auth.password.origin === PasswordOrigin.TO_CHOOSE}
+    <FirstPassword />
   {:else if dashboardLocked}
     <LockScreen kind={LockKind.DASHBOARD} />
   {:else if vaultLocked}

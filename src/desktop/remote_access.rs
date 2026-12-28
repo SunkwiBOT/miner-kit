@@ -545,7 +545,7 @@ impl<A: RemoteApp> RemoteAccessController<A> {
         // token allowlists) from `X-Forwarded-For`, and sets `Secure` cookies.
         let access = Access::Public {
             url: Box::new(url),
-            password,
+            password: password.into(),
             trusted_hops: QUICK_TUNNEL_TRUSTED_HOPS,
             proxy_networks: vec![
                 IpNet::from(IpAddr::V4(Ipv4Addr::LOCALHOST)),
@@ -584,7 +584,7 @@ impl<A: RemoteApp> RemoteAccessController<A> {
         self.serve(
             listener,
             Access::Local {
-                password,
+                password: password.into(),
                 ingress: false,
                 ingress_trust: false,
                 // ! The address shown to the user; its tailnet IP is a

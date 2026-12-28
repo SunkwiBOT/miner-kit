@@ -1,6 +1,7 @@
 import type { AccountSnapshotType } from "../bindings/AccountSnapshotType";
 import type { AppInfoType } from "../bindings/AppInfoType";
 import type { AuthStatusType } from "../bindings/AuthStatusType";
+import { PasswordOrigin } from "../bindings/PasswordOrigin";
 import type { MinerEventType } from "../bindings/MinerEventType";
 import type { SnapshotType } from "../bindings/SnapshotType";
 import type { StartupProblemType } from "../bindings/StartupProblemType";
@@ -53,6 +54,7 @@ export const app = $state<AppStateType>({
     header_name: null,
     ingress_trust: false,
     permissions: [],
+    password: { origin: PasswordOrigin.GIVEN, min_chars: 0, file: "", resets: false },
     checked: false,
   },
   loginDialog: false,

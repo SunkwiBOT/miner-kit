@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv6Addr};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, Instant};
 
 use crate::sync::locked;
@@ -44,6 +44,7 @@ struct Client {
 pub struct SignInAttempts {
     clients: Mutex<HashMap<IpAddr, Client>>,
     connections: Mutex<HashMap<IpAddr, Instant>>,
+    hashing: Mutex<HashMap<IpAddr, Weak<tokio::sync::Mutex<()>>>>,
 }
 
 // ! A dual-stack socket shows an IPv4 visitor as `::ffff:a.b.c.d`: it stays that
@@ -93,6 +94,32 @@ impl SignInAttempts {
         }
 
         verdict
+    }
+
+    // ! One password hashed at a time for each visitor: a flood from one address holds a single
+    // place in the queue they all share, and its next try waits for this one to be counted.
+    pub async fn alone(&self, visitor: IpAddr) -> tokio::sync::OwnedMutexGuard<()> {
+        let mine = {
+            let mut hashing = locked(&self.hashing);
+
+            hashing.retain(|_, waiting| waiting.strong_count() > 0);
+
+            let known = hashing.entry(client_of(visitor)).or_default();
+
+            known.upgrade().unwrap_or_else(|| {
+                let fresh = Arc::default();
+
+                *known = Arc::downgrade(&fresh);
+
+                fresh
+            })
+        };
+
+        mine.lock_owned().await
+    }
+
+    pub fn locked_out(&self, visitor: IpAddr) -> Option<Duration> {
+        self.locked_out_at(visitor, Instant::now())
     }
 
     fn locked_out_at(&self, visitor: IpAddr, now: Instant) -> Option<Duration> {

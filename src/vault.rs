@@ -141,6 +141,19 @@ pub fn random_salt() -> String {
     b64(&salt)
 }
 
+// ! The one way the app hashes a password: the vault's key, the dashboard's chosen password.
+pub(crate) fn password_kdf() -> Argon2<'static> {
+    let params = Params::new(
+        KDF_MEMORY_KIB,
+        KDF_ITERATIONS,
+        KDF_PARALLELISM,
+        Some(KEY_LENGTH),
+    )
+    .expect("the parameters are within Argon2's bounds");
+
+    Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+}
+
 impl Vault {
     // ! A key the caller already holds, such as one kept by another store.
     pub fn from_raw(key: [u8; KEY_LENGTH]) -> Self {
@@ -161,17 +174,9 @@ impl Vault {
 
     pub fn from_passphrase(passphrase: &str, salt_b64: &str) -> Result<Self> {
         let salt = unb64(salt_b64)?;
-        let params = Params::new(
-            KDF_MEMORY_KIB,
-            KDF_ITERATIONS,
-            KDF_PARALLELISM,
-            Some(KEY_LENGTH),
-        )
-        .map_err(|_| VaultError::Invalid)?;
-        let argon = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
         let mut key = Zeroizing::new([0u8; KEY_LENGTH]);
 
-        argon
+        password_kdf()
             .hash_password_into(passphrase.as_bytes(), &salt, key.as_mut())
             .map_err(|_| VaultError::Invalid)?;
 

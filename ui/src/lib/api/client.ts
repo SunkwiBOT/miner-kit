@@ -1,6 +1,7 @@
 import { downloadFile } from "./download";
 import { JournalExportView } from "../journal/journal.constants";
 import { LocalApiPermission } from "../bindings/LocalApiPermission";
+import { PasswordOrigin } from "../bindings/PasswordOrigin";
 import { ServerMessageKind } from "../bindings/ServerMessageKind";
 import { SocketClose } from "../bindings/SocketClose";
 
@@ -12,6 +13,7 @@ import type { ChannelQueryType } from "../bindings/ChannelQueryType";
 import type { ChannelsLookupRequestType } from "../bindings/ChannelsLookupRequestType";
 import type { ChannelsLookupResponseType } from "../bindings/ChannelsLookupResponseType";
 import type { ChannelType } from "../bindings/ChannelType";
+import type { ChangePasswordRequestType } from "../bindings/ChangePasswordRequestType";
 import type { CloseAction } from "../bindings/CloseAction";
 import type { CommandType } from "../bindings/CommandType";
 import type { DashboardLoginRequestType } from "../bindings/DashboardLoginRequestType";
@@ -90,7 +92,13 @@ import { basePath, http } from "./http";
 import { PatchedSnapshot, type SnapshotPatchType } from "../state/snapshot-patch";
 import { invoke, isTauri, listen, listenUpdate } from "./tauri";
 import { DEMO_MODE } from "../demo/demo.constants";
-import { demoAuthStatus, demoStartupProblem, demoSubscribe, demoTransport } from "$demo-runtime";
+import {
+  demoAuthStatus,
+  demoChoosePassword,
+  demoStartupProblem,
+  demoSubscribe,
+  demoTransport,
+} from "$demo-runtime";
 import type {
   ArgumentsType,
   TauriCommandsType,
@@ -792,6 +800,7 @@ export const fetchAuthStatus = async (): Promise<AuthStatusType> => {
       header_name: null,
       ingress_trust: false,
       permissions: [LocalApiPermission.ADMIN],
+      password: { origin: PasswordOrigin.GIVEN, min_chars: 0, file: "", resets: false },
     };
   }
 
@@ -809,6 +818,28 @@ export const signIn = async (password: string): Promise<void> => {
     method: HttpMethod.POST,
     data: { password } satisfies DashboardLoginRequestType,
   });
+};
+
+export const choosePassword = async (password: string): Promise<void> => {
+  if (DEMO_MODE) {
+    demoChoosePassword();
+
+    return;
+  }
+
+  await http<null>(RoutesApi.AUTH_CHOOSE_PASSWORD, {
+    method: HttpMethod.POST,
+    data: { password } satisfies DashboardLoginRequestType,
+  });
+};
+
+export const changePassword = async (current: string, next: string): Promise<void> => {
+  if (!DEMO_MODE) {
+    await http<null>(RoutesApi.AUTH_CHANGE_PASSWORD, {
+      method: HttpMethod.POST,
+      data: { current, next } satisfies ChangePasswordRequestType,
+    });
+  }
 };
 
 export const signOut = async (): Promise<void> => {

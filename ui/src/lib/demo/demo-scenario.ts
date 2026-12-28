@@ -23,6 +23,8 @@ export enum DemoScenario {
   CATALOGUE_ERROR = "catalogue-error",
   VAULT_LOCKED = "vault-locked",
   STARTUP_PROBLEM = "startup-problem",
+  // ! A server nobody chose the password of yet.
+  FIRST_PASSWORD = "first-password",
 }
 
 export const DEMO_SCENARIO_PARAM = "scenario";
@@ -40,6 +42,7 @@ export const DEMO_SCENARIO_PAGES: Record<DemoScenario, Page> = {
   [DemoScenario.CATALOGUE_ERROR]: Page.CATALOGUE,
   [DemoScenario.VAULT_LOCKED]: Page.HOME,
   [DemoScenario.STARTUP_PROBLEM]: Page.HOME,
+  [DemoScenario.FIRST_PASSWORD]: Page.HOME,
 };
 
 export type DemoScenarioType = { name: string; path: string };

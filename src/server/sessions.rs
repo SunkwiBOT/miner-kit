@@ -516,6 +516,19 @@ impl Sessions {
         .await;
     }
 
+    // ! The password changed: whoever signed in with the former one signs in again, but for the
+    // session that changed it. Tokens hold no password.
+    pub async fn end_signed_in(&self, but: Option<&str>) {
+        let kept = but.map(hash);
+
+        self.end(|holder| match holder {
+            Holder::Cookie(stored) => !kept.is_some_and(|kept| bool::from(stored.ct_eq(&kept))),
+            Holder::Bearer => true,
+            Holder::Header(_) | Holder::Token(_) => false,
+        })
+        .await;
+    }
+
     pub async fn revoke_bearer(&self) {
         self.end(|holder| matches!(holder, Holder::Bearer)).await;
     }
