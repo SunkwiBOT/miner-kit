@@ -286,7 +286,13 @@ const imported = (
     rows: withOwnRows(own.farm.rows, file.farm?.rows ?? []),
   };
 
-  return { ...own, ...file, channel_points: points, farm };
+  return {
+    ...own,
+    ...file,
+    ...(file.drops && { drops: { ...own.drops, ...file.drops } }),
+    channel_points: points,
+    farm,
+  };
 };
 
 const sameSettings = (a: AccountSettingsType, b: AccountSettingsType): boolean => {

@@ -54,6 +54,16 @@ export const dropsSwitches = (): AccountSwitchType[] => [
       settings.drops.streamers_first = on;
     },
   },
+  {
+    key: "followed_first",
+    field: AccountField.FOLLOWED_FIRST,
+    title: () => t.drops_followed_first(),
+    hint: () => t.drops_followed_first_hint(),
+    on: (settings) => settings.drops.followed_first,
+    set: (settings, on) => {
+      settings.drops.followed_first = on;
+    },
+  },
   ...PLATFORM_DROPS_SWITCHES,
 ];
 

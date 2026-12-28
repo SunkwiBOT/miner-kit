@@ -10,6 +10,7 @@ export const ACCOUNT_FIELDS_TO_OTHERS: Record<AccountField, ApplyToOthers> = {
   [AccountField.SKIP_UNFINISHABLE]: ApplyToOthers.BEHAVIOUR,
   [AccountField.BONUS_CHESTS]: ApplyToOthers.BEHAVIOUR,
   [AccountField.STREAMERS_FIRST]: ApplyToOthers.BEHAVIOUR,
+  [AccountField.FOLLOWED_FIRST]: ApplyToOthers.BEHAVIOUR,
   [AccountField.SUBSCRIBER_PRIORITY]: ApplyToOthers.BEHAVIOUR,
   [AccountField.SYNC_ACCOUNT]: ApplyToOthers.BEHAVIOUR,
   ...PLATFORM_ACCOUNT_FIELDS_TO_OTHERS,

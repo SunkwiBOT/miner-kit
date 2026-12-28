@@ -263,6 +263,13 @@ export const queueReasonView = (reason: QueueReason): CampaignStateViewType => (
   hint: QUEUE_REASON_HINTS[reason](),
 });
 
+export const followedChannelView = (): CampaignStateViewType => ({
+  text: t.channel_points_reason_followed(),
+  meaning: BadgeMeaning.LABEL,
+  icon: IconName.HEART_FILLED,
+  hint: t.queue_followed_channel_hint(),
+});
+
 // ! A campaign out of the queue is blurred under its state; one in it stays clear.
 export const overlaid = (state: CampaignState): boolean =>
   STATE_GROUPS[state] !== CampaignGroup.TO_MINE;

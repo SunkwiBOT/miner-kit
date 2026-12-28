@@ -100,6 +100,8 @@ pub trait FeedAnswer: Default + Serialize + DeserializeOwned + Send + Sync + 'st
     // allowance the API advertises to this caller can only make it later.
     const REFRESH_INTERVAL: Duration;
     const MANUAL_REFRESH_GAP: Duration;
+    // ! A list that emptied is taken for a broken answer, except one that has times without an entry.
+    const MAY_EMPTY: bool = false;
 
     fn parse(payload: &Value) -> Result<Self, FeedError>;
     fn count(&self) -> usize;
@@ -587,7 +589,7 @@ impl<T: FeedAnswer, S: Settings> Feed<T, S> {
         let new_allowance = allowance != state.allowance();
 
         let result = match fetched {
-            Ok(Fetched::New(next)) if next.count() == 0 && state.count() > 0 => {
+            Ok(Fetched::New(next)) if !T::MAY_EMPTY && next.count() == 0 && state.count() > 0 => {
                 // ! Forgotten with the empty answer, or the next read would get a 304 for it.
                 self.client.forget_tag();
 
