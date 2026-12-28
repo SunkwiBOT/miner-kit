@@ -60,7 +60,6 @@ const PLACEHOLDER_VALUES: [&str; 9] = [
 // ! Names nobody can register (RFC 6761, RFC 6762, RFC 8375, ICANN's
 // `.internal`): a DNS-rebinding page can never be served from one of them.
 const LOCAL_ONLY_SUFFIXES: [&str; 4] = [".localhost", ".local", ".home.arpa", ".internal"];
-const EXTENSION_SCHEMES: [&str; 2] = ["chrome-extension://", "moz-extension://"];
 
 static HOST_MISMATCH_WARNING: Once = Once::new();
 static DOUBLED_HEADER_WARNING: Once = Once::new();
@@ -307,32 +306,6 @@ impl Access {
         trusted_peer && over_https(headers, 1)
     }
 
-    // ! The browser's own hop to this server cannot be read on: HTTPS (the
-    // public mode, or a proxy `admit()` trusts saying so), or a `Host` only
-    // the machine itself answers to (`localhost`, a loopback address), as
-    // the W3C's potentially trustworthy origins. A browser never writes a
-    // loopback `Host` toward another machine, and what it sends there leaves
-    // no network.
-    pub fn secure_transport(&self, headers: &HeaderMap, peer: IpAddr) -> bool {
-        self.forwarded_https(headers, peer)
-            || headers
-                .get(header::HOST)
-                .and_then(|value| value.to_str().ok())
-                .is_some_and(loopback_host)
-    }
-
-    // ! The Home Assistant user the Supervisor signed in for this ingress
-    // request, from its own peer only: it replaces any copy a client sent.
-    pub fn ingress_user<'h>(&self, headers: &'h HeaderMap, peer: IpAddr) -> Option<&'h str> {
-        if !self.is_ingress_peer(peer) {
-            return None;
-        }
-
-        let value = headers.get(&X_REMOTE_USER_ID)?.to_str().ok()?.trim();
-
-        (!value.is_empty() && !value.chars().any(char::is_control)).then_some(value)
-    }
-
     // ! Read from the Supervisor's own peer only, and refused outright
     // rather than sanitized: a malformed value keeps the cookie on `Path=/`
     // instead of risking a crafted one in the `Set-Cookie` header.
@@ -574,29 +547,6 @@ fn host_allowed(headers: &HeaderMap, allowed_hosts: &[String]) -> bool {
         || allowed_hosts.contains(&name)
 }
 
-// ! `localhost`, a name under `.localhost` (RFC 6761), `127.0.0.0/8` or
-// `[::1]`, with or without a port.
-fn loopback_host(host: &str) -> bool {
-    if let Some(bracketed) = host.strip_prefix('[') {
-        return bracketed
-            .split_once(']')
-            .and_then(|(address, _)| address.parse::<Ipv6Addr>().ok())
-            .is_some_and(|address| address.is_loopback());
-    }
-
-    let name = host
-        .rsplit_once(':')
-        .map_or(host, |(name, _)| name)
-        .trim_end_matches('.')
-        .to_ascii_lowercase();
-
-    name == "localhost"
-        || name.ends_with(".localhost")
-        || name
-            .parse::<Ipv4Addr>()
-            .is_ok_and(|address| address.is_loopback())
-}
-
 // ! A browser cannot forge `Host`: a visitor whose page runs on the server
 // itself (DNS rebinding) or on another container of the same proxy network
 // still names its own origin there, never the dashboard's public one.
@@ -689,21 +639,4 @@ fn forwarded_for(headers: &HeaderMap, trusted_hops: usize) -> Option<IpAddr> {
         .get(addresses.len().checked_sub(trusted_hops)?)?
         .parse()
         .ok()
-}
-
-// ! A browser extension's page, whatever its id: Firefox gives each profile a
-// random one, and the local API token the request must carry is the real
-// authentication.
-pub fn extension_origin(headers: &HeaderMap) -> Option<HeaderValue> {
-    let origin = headers.get(header::ORIGIN)?;
-    let text = origin.to_str().ok()?;
-    let id = EXTENSION_SCHEMES
-        .iter()
-        .find_map(|scheme| text.strip_prefix(scheme))?;
-
-    (!id.is_empty()
-        && id
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-'))
-    .then(|| origin.clone())
 }

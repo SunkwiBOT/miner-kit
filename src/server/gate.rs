@@ -1,6 +1,5 @@
 // ! The dashboard's front door over axum: admission (host, proxy,
-// cross-site writes, the browser extension's token import), the password,
-// cookie, trusted-header and `mkt_…` token sign-ins with their throttling,
+// cross-site writes), the password, cookie, trusted-header and `mkt_…` token sign-ins with their throttling,
 // the per-route permission and lock check, sign-in and sign-out, and the
 // request body and query extractors. The app hands its own error codes,
 // route rules, translations and token check through `Gate`.
@@ -14,7 +13,7 @@ use axum::extract::rejection::{JsonRejection, QueryRejection};
 use axum::extract::ws::WebSocketUpgrade;
 use axum::extract::{ConnectInfo, FromRequest, FromRequestParts, Request, State};
 use axum::http::request::Parts;
-use axum::http::{header, HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
+use axum::http::{header, HeaderMap, HeaderName, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
@@ -24,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
-use super::access::{extension_origin, Access, Refusal};
+use super::access::{Access, Refusal};
 use super::attempts::{SignIn, SignInAttempts};
 use super::sessions::{SessionLease, Sessions, SESSION_MAX_AGE};
 use crate::local_api::{Permission, Permissions, LOCAL_TOKEN_PREFIX};
@@ -40,9 +39,6 @@ const SEC_FETCH_MODE: HeaderName = HeaderName::from_static("sec-fetch-mode");
 const NAVIGATE: &[u8] = b"navigate";
 const HTML: &str = "text/html";
 const HTML_CONTENT_TYPE: &str = "text/html; charset=utf-8";
-
-const EXTENSION_REQUEST_HEADERS: [HeaderName; 2] = [header::AUTHORIZATION, header::CONTENT_TYPE];
-const EXTENSION_PREFLIGHT_MAX_AGE: &str = "600";
 
 static PLAIN_HTTP_WARNING: Once = Once::new();
 static UNKNOWN_VISITOR_WARNING: Once = Once::new();
@@ -165,11 +161,6 @@ pub trait Gate: Send + Sync + 'static {
 
     fn redact(&self, text: &str) -> String;
 
-    // ! The one write a browser extension may send: a token import.
-    fn extension_import(&self, _path: &str) -> bool {
-        false
-    }
-
     // ! A server for local API tokens alone (the desktop app's own port): the
     // dashboard's password, its cookie and a trusted header sign nobody in.
     fn tokens_only(&self) -> bool {
@@ -180,10 +171,6 @@ pub trait Gate: Send + Sync + 'static {
     // unknown route would, valid or not, and the dashboard's own sign-in
     // keeps working.
     fn local_api_enabled(&self) -> impl Future<Output = bool> + Send;
-
-    // ! A sign-out of the app's own sign-in (a cookie or the password's
-    // bearer) that was live; never a `mkt_…` token ending its own session.
-    fn signed_out(&self) {}
 }
 
 // ! How the extractors reach the app's `Gate` from the router's state.
@@ -412,26 +399,7 @@ pub async fn admit<G: Gate>(
         });
     }
 
-    let extension = extension_import(&*gate, &request);
-
     match access.admit(request.headers(), connection) {
-        Ok(_) if extension.is_some() && request.method() == Method::OPTIONS => {
-            extension_preflight::<G>(request.headers(), extension)
-        }
-        Ok((visitor, _)) if extension.is_some() => {
-            keep_only_a_local_token(request.headers_mut());
-            request.extensions_mut().insert(ClientAddress {
-                visitor,
-                connection,
-                header_trusted: false,
-            });
-
-            let mut response = next.run(request).await;
-
-            allow_extension(response.headers_mut(), extension);
-
-            response
-        }
         Ok(_) if !access.allows_write(request.method(), request.headers()) => {
             CROSS_SITE_NOTICE.call_once(|| {
                 tracing::info!("refused a write sent by a page of another site or port");
@@ -456,80 +424,6 @@ pub async fn admit<G: Gate>(
             refusal_page(&*gate, request.headers(), request.uri().path(), code)
                 .unwrap_or_else(|| failure::<G>(code))
         }
-    }
-}
-
-// ! From any `chrome-extension://` or `moz-extension://` page, whatever
-// `Sec-Fetch-Site` says.
-fn extension_import<G: Gate>(gate: &G, request: &Request) -> Option<HeaderValue> {
-    let method = request.method();
-
-    if !gate.extension_import(request.uri().path())
-        || (method != Method::POST && method != Method::OPTIONS)
-    {
-        return None;
-    }
-
-    extension_origin(request.headers())
-}
-
-// ! No ambient credential crosses from an extension's page: its cookies, the
-// dashboard password as a bearer, and a trusted proxy's sign-in header (see
-// `header_trusted: false` above) are all ignored, so only a `mkt_…` token
-// can import, and no page can ride on a session.
-fn keep_only_a_local_token(headers: &mut HeaderMap) {
-    headers.remove(header::COOKIE);
-
-    if !bearer(headers).is_some_and(|given| given.starts_with(LOCAL_TOKEN_PREFIX)) {
-        headers.remove(header::AUTHORIZATION);
-    }
-}
-
-fn extension_preflight<G: Gate>(headers: &HeaderMap, origin: Option<HeaderValue>) -> Response {
-    let method_allowed = headers
-        .get(header::ACCESS_CONTROL_REQUEST_METHOD)
-        .is_some_and(|method| method.as_bytes() == Method::POST.as_str().as_bytes());
-    let headers_allowed = headers
-        .get_all(header::ACCESS_CONTROL_REQUEST_HEADERS)
-        .iter()
-        .filter_map(|value| value.to_str().ok())
-        .flat_map(|value| value.split(','))
-        .map(str::trim)
-        .filter(|name| !name.is_empty())
-        .all(|name| {
-            EXTENSION_REQUEST_HEADERS
-                .iter()
-                .any(|allowed| allowed.as_str().eq_ignore_ascii_case(name))
-        });
-
-    if !method_allowed || !headers_allowed {
-        return failure::<G>(G::CROSS_SITE_REQUEST);
-    }
-
-    let mut response = StatusCode::NO_CONTENT.into_response();
-    let answer = response.headers_mut();
-
-    allow_extension(answer, origin);
-    answer.insert(
-        header::ACCESS_CONTROL_ALLOW_METHODS,
-        HeaderValue::from_static("POST"),
-    );
-    answer.insert(
-        header::ACCESS_CONTROL_ALLOW_HEADERS,
-        HeaderValue::from_static("authorization, content-type"),
-    );
-    answer.insert(
-        header::ACCESS_CONTROL_MAX_AGE,
-        HeaderValue::from_static(EXTENSION_PREFLIGHT_MAX_AGE),
-    );
-
-    response
-}
-
-fn allow_extension(headers: &mut HeaderMap, origin: Option<HeaderValue>) {
-    if let Some(origin) = origin {
-        headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
-        headers.append(header::VARY, HeaderValue::from_static("origin"));
     }
 }
 
@@ -713,8 +607,6 @@ pub async fn logout<G: Gate>(
     Extension(client): Extension<ClientAddress>,
     headers: HeaderMap,
 ) -> Response {
-    let mut dashboard_signed_out = false;
-
     // ! Checked first, and on its own (not through `authorize`): anyone
     // could otherwise cut the connections of a script that holds the
     // password, and a request carrying both a wrong bearer and a trusted
@@ -738,31 +630,12 @@ pub async fn logout<G: Gate>(
                     gate.sessions().revoke_token(&token.id).await;
                 }
             }
-            None => {
-                gate.sessions().revoke_bearer().await;
-                dashboard_signed_out = true;
-            }
+            None => gate.sessions().revoke_bearer().await,
         }
     }
 
     if let Some(session) = cookie_session(&headers, gate.cookie_name()) {
-        if gate
-            .sessions()
-            .find(&session, gate.idle_limit().await)
-            .await
-            .is_some()
-        {
-            dashboard_signed_out = true;
-        }
-
         gate.sessions().revoke(&session).await;
-    }
-
-    // ! This route sits outside `require_session` (a signed-out browser must
-    // still be able to clear its own stale cookie): an anonymous caller is
-    // not a sign-out the app hears of.
-    if dashboard_signed_out {
-        gate.signed_out();
     }
 
     let cleared = gate.access().session_cookie(
