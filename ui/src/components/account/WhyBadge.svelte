@@ -30,7 +30,7 @@
         type="button"
         class={cn(
           buttonVariants({ variant: "ghost", size: "xs" }),
-          "h-5 gap-1 rounded-4xl px-2 text-xs font-medium",
+          "min-h-5 gap-1 rounded-4xl px-2 py-0 text-xs font-medium",
           "border-link/35 bg-primary-soft text-link not-disabled:not-aria-disabled:hover:text-link-hover aria-expanded:text-link-hover",
         )}
         data-why-trigger

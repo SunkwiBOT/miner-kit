@@ -9,6 +9,7 @@ import type { SnapshotType } from "../bindings/SnapshotType";
 import { t } from "../i18n/i18n.svelte";
 import { app } from "./app.svelte";
 import { refresh, reportFailure, run } from "./session";
+import type { AccountChangeType } from "./bulk.utils";
 import { SETTINGS_SAVE_DELAY_MS, SETTINGS_SETTLE_MS } from "./state.constants";
 
 type PendingSaveType = {
@@ -143,7 +144,7 @@ export const forgetSavedSettings = (accountId: string): boolean => {
 
 export const updateAccountSettings = (
   accountId: string,
-  mutate: (settings: AccountSettingsType) => void,
+  change: AccountChangeType,
 ): Promise<boolean> => {
   const target = app.snapshot?.accounts.find((a) => a.id === accountId);
 
@@ -153,7 +154,7 @@ export const updateAccountSettings = (
 
   const settings = $state.snapshot(target.settings);
 
-  mutate(settings);
+  change(settings, target);
 
   const before = target.settings.farm;
   const setAside = followPinnedOnly(

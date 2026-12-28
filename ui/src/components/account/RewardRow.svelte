@@ -67,7 +67,7 @@
             "min-w-0 cursor-pointer truncate text-xs font-semibold",
           )}
           type="button"
-          aria-label={target.label}
+          aria-label={`${shownName(name)} · ${target.label}`}
           translate="no"
           onclick={target.open}
         >

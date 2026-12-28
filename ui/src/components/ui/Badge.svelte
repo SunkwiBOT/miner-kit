@@ -33,6 +33,8 @@
     // ! Squeezed below its text, it wraps onto more lines instead of scrolling: a list row whose
     // badge has a line of its own.
     wraps?: boolean;
+    // ! No room for its words: its icon alone, the words first in its tip and for a screen reader.
+    iconOnly?: boolean;
     class?: string;
   };
 
@@ -45,8 +47,11 @@
     categories,
     size = BadgeSize.LABEL,
     wraps = false,
+    iconOnly = false,
     class: className,
   }: BadgePropsType = $props();
+
+  const folded = $derived(iconOnly && icon !== undefined);
 
   // ! A label stays on one line: a badge squeezed below its text scrolls it instead of cutting it. The
   // sites' weight, so a badge reads the same in the miners and on the sites.
@@ -56,6 +61,7 @@
       "max-w-full font-semibold",
       BADGE_SIZE_CLASSES[size],
       wraps && "h-auto min-h-5 whitespace-normal",
+      folded && "px-1",
       className,
     ),
   );
@@ -68,7 +74,8 @@
 
   const tip = $derived.by(() => {
     const hints = hint === undefined ? [] : [hint].flat().filter(Boolean);
-    const parts = overflow > 0 ? [richPlainText(text, [], [], categories ?? []), ...hints] : hints;
+    const parts =
+      folded || overflow > 0 ? [richPlainText(text, [], [], categories ?? []), ...hints] : hints;
 
     return parts.length > 1 ? parts : parts[0];
   });
@@ -97,7 +104,9 @@
 
 {#snippet content()}
   {#if icon}<Icon name={icon} size={12} />{/if}
-  {#if wraps}
+  {#if folded}
+    <span class="sr-only"><RichText {text} {categories} /></span>
+  {:else if wraps}
     <span class="min-w-0 leading-3.5"><RichText {text} {categories} /></span>
   {:else}
     {@render scrolled()}

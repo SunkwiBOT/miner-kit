@@ -4,6 +4,7 @@ import { MinerKind } from "../bindings/MinerKind";
 import { t } from "../i18n/i18n.svelte";
 import { showSpotlight, spotlightAround } from "../spotlight.svelte";
 import { navigateTab } from "../state/router";
+import { revealRow } from "../state/row-lists";
 import {
   ACCOUNT_DROPS_TAB_PARAM,
   ACCOUNT_POINTS_TAB_PARAM,
@@ -79,9 +80,17 @@ export const openCampaignMaster = (accountId: string, key: FarmMasterKey): void 
   void showSpotlight([`[data-farm-master="${key}"]`]);
 };
 
+// ! A row far down its list is drawn once the list scrolls to it.
 export const openFarmRow = (accountId: string, kind: FarmRowKind): void => {
   navigateTab(Page.ACCOUNT_DROPS, ACCOUNT_DROPS_TAB_PARAM, AccountDropsTab.RULES, accountId);
-  void showSpotlight([`[data-farm-row="${kind}"]`]);
+  void showSpotlight([
+    `[data-farm-row="${kind}"]`,
+    () => {
+      revealRow(kind);
+
+      return null;
+    },
+  ]);
 };
 
 export const openFarmRows = (accountId: string): void => {

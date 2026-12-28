@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
 
   import type { StreamerSettingsType } from "../../../lib/bindings/StreamerSettingsType";
@@ -45,11 +46,12 @@
   const strategies = $derived(streamer.virtual_strategies);
 
   const open = new SvelteSet<string>();
+  let section = $state<HTMLElement | null>(null);
   let restarting = $state<VirtualStrategyType | null>(null);
   let removing = $state<VirtualStrategyType | null>(null);
   let busy = $state(false);
 
-  const add = (): void => {
+  const add = async (): Promise<void> => {
     const id = randomId();
 
     streamer.virtual_strategies.push({
@@ -66,10 +68,25 @@
       },
     });
     open.add(id);
+    await tick();
+    section?.querySelector<HTMLInputElement>(`#virtual-${id}-name`)?.focus();
   };
 
-  const remove = (id: string): void => {
+  // ! The keyboard goes on to the strategy that takes its place, not back to the window's top.
+  const remove = async (id: string): Promise<void> => {
+    const index = strategies.findIndex((one) => one.id === id);
+
     streamer.virtual_strategies = strategies.filter((one) => one.id !== id);
+    await tick();
+
+    const bins = [
+      ...(section?.querySelectorAll<HTMLButtonElement>("[data-virtual-remove] button") ?? []),
+    ];
+
+    (
+      bins[Math.min(index, bins.length - 1)] ??
+      section?.querySelector<HTMLButtonElement>("[data-virtual-add] button")
+    )?.focus();
   };
 
   const toggle = (id: string): void => {
@@ -84,14 +101,19 @@
     }
 
     busy = true;
-    await run({
-      command: CommandName.RESTART_VIRTUAL_STRATEGY,
-      account_id: accountId,
-      login: streamer.login,
-      strategy_id: restarting.id,
-    });
+
+    if (
+      await run({
+        command: CommandName.RESTART_VIRTUAL_STRATEGY,
+        account_id: accountId,
+        login: streamer.login,
+        strategy_id: restarting.id,
+      })
+    ) {
+      restarting = null;
+    }
+
     busy = false;
-    restarting = null;
   };
 
   const signed = (value: number): string => (value > 0 ? `+${number(value)}` : number(value));
@@ -145,21 +167,27 @@
   class="flex flex-col gap-3 border-t pt-4"
   aria-label={t.virtual_title()}
   data-virtual-strategies
+  bind:this={section}
 >
   <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
     <div class="flex min-w-0 flex-col gap-0.5">
       <h3 class="text-sm font-semibold">{t.virtual_title()}</h3>
       <p class="text-hint text-muted-foreground">{t.virtual_hint()}</p>
     </div>
-    <TextButton
-      label={t.virtual_add()}
-      icon={IconName.PLUS}
-      variant={ButtonVariant.OUTLINE}
-      size={ButtonSize.SM}
-      type={ButtonType.BUTTON}
-      disabled={strategies.length >= limits.virtual_strategies_max}
-      onclick={add}
-    />
+    <span class="contents" data-virtual-add>
+      <TextButton
+        label={t.virtual_add()}
+        icon={IconName.PLUS}
+        variant={ButtonVariant.OUTLINE}
+        size={ButtonSize.SM}
+        type={ButtonType.BUTTON}
+        disabled={false}
+        reason={strategies.length >= limits.virtual_strategies_max
+          ? t.virtual_add_maximum({ maximum: strong(limits.virtual_strategies_max) })
+          : undefined}
+        onclick={() => void add()}
+      />
+    </span>
   </div>
   {#if strategies.length > 0}
     <Notice tone={NoticeTone.INFO} text={t.virtual_safe()} />
@@ -184,7 +212,7 @@
           />
           <Tip text={nameText(strategy.name)} whenCut={true}>
             {#snippet children(props)}
-              <span {...props} class="min-w-0 truncate">{strategy.name}</span>
+              <span {...props} tabindex="-1" class="min-w-0 truncate">{strategy.name}</span>
             {/snippet}
           </Tip>
           {#if !result}<Badge text={t.virtual_unsaved()} meaning={BadgeMeaning.PENDING} />{/if}
@@ -193,13 +221,14 @@
           <Toggle
             checked={strategy.predictions.enabled}
             disabled={false}
-            label={t.virtual_enabled()}
+            label={t.virtual_enabled({ name: strategy.name })}
             onchange={(on) => (strategy.predictions.enabled = on)}
           />
           {#if result}
             <IconButton
               icon={IconName.UNDO}
-              label={t.virtual_restart()}
+              label={t.virtual_restart_named({ name: strategy.name })}
+              tooltip={t.virtual_restart()}
               busy={false}
               disabled={result.bets === 0}
               reason={result.bets === 0 ? t.virtual_no_bet() : undefined}
@@ -208,21 +237,24 @@
               onclick={() => (restarting = strategy)}
             />
           {/if}
-          <IconButton
-            icon={IconName.TRASH}
-            label={t.confirm_remove()}
-            busy={false}
-            disabled={false}
-            variant={ButtonVariant.DANGER_GHOST}
-            size={ButtonSize.SM}
-            onclick={() => {
-              if (result && result.bets > 0) {
-                removing = strategy;
-              } else {
-                remove(strategy.id);
-              }
-            }}
-          />
+          <span class="contents" data-virtual-remove>
+            <IconButton
+              icon={IconName.TRASH}
+              label={t.virtual_remove_named({ name: strategy.name })}
+              tooltip={t.confirm_remove()}
+              busy={false}
+              disabled={false}
+              variant={ButtonVariant.DANGER_GHOST}
+              size={ButtonSize.SM}
+              onclick={() => {
+                if (result && result.bets > 0) {
+                  removing = strategy;
+                } else {
+                  void remove(strategy.id);
+                }
+              }}
+            />
+          </span>
         </span>
       </div>
       {#if result}
@@ -310,11 +342,13 @@
   confirmVariant={ButtonVariant.DANGER}
   busy={false}
   onconfirm={() => {
-    if (removing) {
-      remove(removing.id);
-    }
+    const id = removing?.id;
 
     removing = null;
+
+    if (id !== undefined) {
+      void remove(id);
+    }
   }}
   oncancel={() => (removing = null)}
 />

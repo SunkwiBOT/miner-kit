@@ -38,13 +38,12 @@
       <ActionButton
         icon={IconName.PLAY}
         label={t.betting_resume()}
-        busyLabel={t.betting_resume()}
+        busyLabel={t.betting_resuming()}
         {busy}
         disabled={false}
         variant={ButtonVariant.OUTLINE}
         size={ButtonSize.SM}
         type={ButtonType.BUTTON}
-        class="h-auto min-h-7 max-w-full py-1 text-left whitespace-normal [&_svg]:my-[calc((1lh-0.8125rem)/2)] [&_svg]:self-start"
         onclick={() => void resume()}
       />
     {/snippet}

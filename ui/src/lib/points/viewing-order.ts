@@ -74,7 +74,7 @@ export const moveRule = (
   account: AccountSnapshotType,
   order: PointsRule[],
   moved: PointsRule,
-): Promise<void> => {
+): Promise<boolean> => {
   const place = placeOf(order, moved);
   const said = ruleMoved(ruleName(PLATFORM_POINTS_RULES[moved]), place.index);
 
@@ -95,14 +95,14 @@ export const switchRule = (
   account: AccountSnapshotType,
   view: Omit<PointsRuleViewType, "summary">,
   on: boolean,
-): Promise<void> =>
+): Promise<boolean> =>
   view.toggle && view.title
     ? saveSwitch(account, view.title(), on, (settings) => view.toggle?.set(settings, on))
-    : Promise.resolve();
+    : Promise.resolve(false);
 
 export const switchOption = (
   account: AccountSnapshotType,
   option: PointsOptionViewType,
   on: boolean,
-): Promise<void> =>
+): Promise<boolean> =>
   saveSwitch(account, option.title(), on, (settings) => option.toggle.set(settings, on));

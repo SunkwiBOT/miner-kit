@@ -1,5 +1,4 @@
 import { setDropIgnoredIn } from "../accounts/changes.utils";
-import type { AccountSettingsType } from "../bindings/AccountSettingsType";
 import type { CampaignType } from "../bindings/CampaignType";
 import type { CategoryEntryType } from "../bindings/CategoryEntryType";
 import { campaignArtUrl } from "../catalogue/campaign.utils";
@@ -395,14 +394,16 @@ export const changedWhenSaved = async (
 export const changeAccounts = async (
   accountIds: string[],
   said: ChangeToastType,
-  change: (settings: AccountSettingsType) => void,
-): Promise<void> => {
+  change: AccountChangeType,
+): Promise<boolean> => {
   const saved = await Promise.all(accountIds.map((id) => updateAccountSettings(id, change)));
   const sources = accountIds.filter((_, index) => saved[index]);
 
   if (sources.length > 0) {
     changed(sources, said, change);
   }
+
+  return sources.length === accountIds.length;
 };
 
 // ! Ignoring one Drop is a choice of what to farm, as ignoring its campaign: told and offered alike.
@@ -411,7 +412,7 @@ export const setDropIgnored = (
   campaign: CampaignType,
   dropId: string,
   ignored: boolean,
-): Promise<void> =>
+): Promise<boolean> =>
   changeAccounts(
     accountIds,
     campaignChange(
@@ -497,7 +498,7 @@ export const applyToAccounts = async (accountIds: string[]): Promise<void> => {
 
       // ! One by one, as they were made: a change may have to go before the next (`steps`).
       return changes.reduce<Promise<boolean>>(
-        (_, change) => updateAccountSettings(id, (settings) => change(settings, target)),
+        (_, change) => updateAccountSettings(id, change),
         Promise.resolve(false),
       );
     }),

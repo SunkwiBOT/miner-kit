@@ -3,6 +3,7 @@
     copySettings,
     EVERY_SETTING,
     nothingCopied,
+    ownChannelsLeftOut,
     type SettingsCopyType,
   } from "../../lib/accounts/settings-copy";
   import type { AccountSnapshotType } from "../../lib/bindings/AccountSnapshotType";
@@ -11,6 +12,7 @@
   import { IconName } from "../../lib/icons.constants";
   import { app } from "../../lib/state/app.svelte";
   import { accountPerson, strong } from "../../lib/text.utils";
+  import OwnChannelLeftOut from "../account/OwnChannelLeftOut.svelte";
   import SettingsCopyFields from "../account/settings/SettingsCopyFields.svelte";
   import ActionButton from "../ui/ActionButton.svelte";
   import Dialog from "../ui/Dialog.svelte";
@@ -45,13 +47,22 @@
     onclose();
   };
 
-  const apply = (): void => {
+  let applying = $state(false);
+
+  const apply = async (): Promise<void> => {
     if (!source) {
       return;
     }
 
-    void copySettings(source, targets, parts);
-    close();
+    applying = true;
+
+    const copied = await copySettings(source, targets, parts);
+
+    applying = false;
+
+    if (copied) {
+      close();
+    }
   };
 </script>
 
@@ -61,7 +72,7 @@
   wide={false}
   dismissible={true}
   dirty={false}
-  busy={false}
+  busy={applying}
   closeLabel={t.common_close()}
   onclose={close}
 >
@@ -83,6 +94,7 @@
         {t.home_apply_no_target()}
       {/if}
     </p>
+    {#if source}<OwnChannelLeftOut accounts={ownChannelsLeftOut(source, targets, parts)} />{/if}
   </div>
   {#snippet footer()}
     <TextButton
@@ -102,7 +114,7 @@
       size={ButtonSize.MD}
       type={ButtonType.BUTTON}
       busyLabel=""
-      busy={false}
+      busy={applying}
       disabled={!source || targets.length === 0 || nothingCopied(parts)}
       onclick={apply}
     />

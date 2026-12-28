@@ -2,11 +2,16 @@ import { fetchCatalog } from "../api/client";
 import type { AccountSnapshotType } from "../bindings/AccountSnapshotType";
 import type { CampaignProgressType } from "../bindings/CampaignProgressType";
 import type { CampaignType } from "../bindings/CampaignType";
+import type { ErrorApiMessage } from "../bindings/ErrorApiMessage";
 import type { SnapshotType } from "../bindings/SnapshotType";
+import { toApiError } from "../errors/errors.utils";
 import { campaignProgress, dropProgress } from "../../platform/campaigns";
 
 class Catalogue {
   campaigns: CampaignType[] = $state.raw([]);
+  // ! Until the server answered once, no campaign says nothing: the list is not known.
+  read = $state(false);
+  problem = $state<ErrorApiMessage | null>(null);
 }
 
 export const catalogue = new Catalogue();
@@ -22,6 +27,10 @@ export const unbackedProgress = (snapshot: SnapshotType): boolean => {
 
   return snapshot.accounts.some((account) => account.progress.some((state) => !byId.has(state.id)));
 };
+
+// ! Neither by this page nor by the miner itself yet: nothing to count, nothing to call empty.
+export const catalogueUnread = (snapshot: SnapshotType): boolean =>
+  !catalogue.read || snapshot.catalog.fetched_at === undefined;
 
 // ! Read once per revision, and once more within it when an account's progress names a campaign
 // the first answer did not hold.
@@ -47,10 +56,13 @@ export const loadCatalog = async (
 
     if (asked === key) {
       catalogue.campaigns = campaigns;
+      catalogue.read = true;
+      catalogue.problem = null;
     }
   } catch (e: unknown) {
     if (asked === key) {
       asked = null;
+      catalogue.problem = toApiError(e).code;
     }
   } finally {
     if (asked === key || asked === null) {

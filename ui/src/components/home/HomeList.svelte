@@ -145,12 +145,12 @@
               <div
                 class={[
                   "grid min-w-0 flex-1 items-center gap-3",
-                  pointsSlots.length > 1 && "@[17rem]/points:grid-cols-2",
+                  pointsSlots.length > 1 && "@[18.5rem]/points:grid-cols-2",
                 ]}
               >
                 {#each pointsSlots as slot (slot.channel.id + slot.purpose.kind)}
                   <span
-                    class="flex min-w-0 items-center gap-2 @[17rem]/points:[&:nth-child(2)]:border-l @[17rem]/points:[&:nth-child(2)]:pl-3"
+                    class="flex min-w-0 items-center gap-2 @[18.5rem]/points:[&:nth-child(2)]:border-l @[18.5rem]/points:[&:nth-child(2)]:pl-3"
                   >
                     <LinkPair>
                       <LinkTwin

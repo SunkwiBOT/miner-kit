@@ -203,7 +203,7 @@
               <RichText text={where.text} people={where.people} />
             </span>
           </Part>{/if}{#if game}<Part>
-            <span class="inline-flex max-w-full" data-event-game>
+            <span data-event-game>
               {@render gameName(ThumbSize.XS)}
             </span>
           </Part>{/if}

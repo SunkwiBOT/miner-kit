@@ -283,10 +283,10 @@ export const heldPunctuation = (text: string): string => text.replace(SPACED_PUN
 // may break, so this punctuation travels with it (`RichText`), never alone at a line's start.
 const LEADING_PUNCTUATION = /^[\u00a0\u202f]?\p{P}+/u;
 
-const OPENING_MARKS = new Set(Object.values(QUOTE_MARKS).map(([opening]) => opening));
+const OPENING_MARKS = new Set(["(", ...Object.values(QUOTE_MARKS).map(([opening]) => opening)]);
 
-// ! The quotation mark that opens on a part (« “Prediction history” », its no-break
-// space included): it travels with that part too, never alone at a line's end. Opening is told by
+// ! The parenthesis or the quotation mark that opens on a part (« “Prediction history” », its
+// no-break space included): it travels with that part too, never alone at a line's end. Opening is told by
 // position, not glyph (Finnish and Swedish ” open and close, Danish » opens): the text's start, a
 // breaking space, an arrow or an East Asian character (no space there) before it, the part right
 // after it. A closing French » after its no-break space is never one.

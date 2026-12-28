@@ -60,6 +60,8 @@
     // ! An entity picker (channels, accounts, games, campaigns, Steam accounts) always shows its
     // search field; left unset, a fixed option set only shows it from SEARCH_FROM options.
     searchable?: boolean;
+    // ! Said on the closed button in place of the chosen option's label, where room is short.
+    short?: string;
     onchange: (value: T) => void;
   };
 
@@ -72,6 +74,7 @@
     align,
     channelShape = false,
     searchable,
+    short,
     onchange,
   }: SelectPropsType = $props();
 
@@ -126,7 +129,7 @@
             {/if}
           {/if}
           {#if current}
-            <span class={SELECT_SUMMARY_CLASSES}>{current.label}</span>
+            <span class={SELECT_SUMMARY_CLASSES}>{short ?? current.label}</span>
           {:else}
             <span class={cn(SELECT_SUMMARY_CLASSES, "text-muted-foreground")}>
               {placeholder ?? ""}

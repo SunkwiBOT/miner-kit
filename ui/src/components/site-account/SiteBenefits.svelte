@@ -19,8 +19,10 @@
   <span class="font-medium text-foreground">{t.account_benefits_title()}</span>
   <ul class="flex flex-col gap-1">
     {#each benefits as benefit (benefit)}
-      <li class="flex items-center gap-1.5">
-        <Icon name={IconName.CHECK} size={14} />
+      <li class="flex items-start gap-1.5">
+        <span class="flex h-[1lh] shrink-0 items-center">
+          <Icon name={IconName.CHECK} size={14} />
+        </span>
         <span class="min-w-0"><RichText text={benefit} /></span>
       </li>
     {/each}

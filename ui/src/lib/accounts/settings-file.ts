@@ -8,6 +8,7 @@ import type { PredictionSettingsType } from "../bindings/PredictionSettingsType"
 import type { StreamerSettingsType } from "../bindings/StreamerSettingsType";
 import { sameValue } from "../compare.utils";
 import { fromElsewhere } from "../points/follow-sync.utils";
+import { withoutOwnChannel } from "./own-channel";
 import { VALUE_SWITCHES } from "./predictions.utils";
 import { AccountSettingsSection } from "../state/routes.constants";
 import { BINARY_NAME } from "../../platform/platform.constants";
@@ -79,12 +80,14 @@ export enum SettingsFileProblem {
   DAMAGED = "DAMAGED",
 }
 
-// ! `settings`: what the account holds once imported; `changes`: whether that differs from now.
+// ! `settings`: what the account holds once imported; `changes`: whether that differs from now;
+// `ownLeftOut`: whether the file lists the account's own channel, which stays out of its list.
 export type SettingsImportRowType = {
   account: AccountSnapshotType;
   source: string;
   settings: AccountSettingsType;
   changes: boolean;
+  ownLeftOut: boolean;
 };
 
 export type SettingsImportPlanType =
@@ -247,6 +250,10 @@ const complete = <T extends { predictions: PredictionSettingsType }>(
   };
 };
 
+// ! A file names its channels by their login alone.
+const addable = <T extends { login: string }>(account: AccountSnapshotType, streamers: T[]): T[] =>
+  withoutOwnChannel(account, streamers, () => undefined);
+
 // ! What a file does not hold, a part left out or a setting added since, stays the account's own.
 const imported = (
   account: AccountSnapshotType,
@@ -256,10 +263,11 @@ const imported = (
   const own = jsonCopy(account.settings);
   const file = withoutOwnData(entry.settings);
   const read: Partial<FileChannelPointsType> = file.channel_points ?? {};
+  const listed = read.streamers ? addable(account, read.streamers) : own.channel_points.streamers;
   const points = {
     ...own.channel_points,
     ...read,
-    streamers: (read.streamers ?? own.channel_points.streamers).map((streamer) =>
+    streamers: listed.map((streamer) =>
       complete(
         own.channel_points.streamers.find(({ login }) => login === streamer.login) ?? newStreamer,
         streamer,
@@ -333,6 +341,7 @@ export const planSettingsImport = (
     parts: partsIn(entries),
     rows: pairs.map(({ account, entry }) => {
       const settings = imported(account, entry, newStreamer);
+      const listed = entry.settings.channel_points?.streamers ?? [];
 
       if (entry.settings.channel_points) {
         fromElsewhere(settings);
@@ -343,6 +352,7 @@ export const planSettingsImport = (
         source: entry.display_name,
         settings,
         changes: !sameSettings(account.settings, settings),
+        ownLeftOut: addable(account, listed).length < listed.length,
       };
     }),
     skipped:

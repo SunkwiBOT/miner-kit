@@ -53,10 +53,25 @@
   }: NoticePropsType = $props();
 </script>
 
-{#snippet icon(className: string | false)}
+{#snippet icon(className?: string)}
   <span class={cn("shrink-0", className)}>
     <Icon name={NOTICE_TONE_ICONS[tone]} size={16} />
   </span>
+{/snippet}
+
+{#snippet firstLineIcon()}
+  <span class="flex h-[1lh] shrink-0 items-center text-hint">{@render icon()}</span>
+{/snippet}
+
+{#snippet description(className?: string)}
+  <AlertDescription class={cn("text-hint text-current", className)}>
+    {#if body}{@render body()}{:else}<RichText
+        {text}
+        {links}
+        {people}
+        {categories}
+      />{/if}{#if after}{" "}{@render after()}{/if}
+  </AlertDescription>
 {/snippet}
 
 <!-- ! A box one line of its text tall: the × is centred on that line, however big. -->
@@ -90,7 +105,7 @@
 >
   {#if title && onclose}
     <div class="flex w-full items-start gap-2.5">
-      <span class="flex h-[1lh] shrink-0 items-center">{@render icon(false)}</span>
+      <span class="flex h-[1lh] shrink-0 items-center">{@render icon()}</span>
       <AlertTitle class="min-w-0 flex-1 font-semibold text-current">
         <RichText text={title} />
       </AlertTitle>
@@ -98,31 +113,24 @@
     </div>
   {:else if title}
     <div class="flex w-full items-center gap-2.5">
-      {@render icon(false)}
+      {@render icon()}
       <AlertTitle class="font-semibold text-current"><RichText text={title} /></AlertTitle>
     </div>
   {:else if onclose}
-    <span class="flex h-[1lh] shrink-0 items-center text-hint">{@render icon(false)}</span>
-  {:else}
-    {@render icon(!actions && "mt-0.5")}
+    {@render firstLineIcon()}
+  {:else if !actions}
+    {@render icon("mt-0.5")}
   {/if}
-  <AlertDescription
-    class={cn(
-      "text-hint text-current",
-      title
-        ? "w-full"
-        : onclose
-          ? "min-w-0 flex-[1_1_0%]"
-          : actions && "max-w-[calc(100%-1.625rem)] min-w-0 grow",
-    )}
-  >
-    {#if body}{@render body()}{:else}<RichText
-        {text}
-        {links}
-        {people}
-        {categories}
-      />{/if}{#if after}{" "}{@render after()}{/if}
-  </AlertDescription>
+  {#if actions && !title && !onclose}
+    <!-- ! One box of the icon and the text: the icon keeps the first line of a text of several, and
+         the box is centred on the actions beside it. -->
+    <div class="flex max-w-full min-w-0 grow items-start gap-2.5">
+      {@render firstLineIcon()}
+      {@render description("min-w-0")}
+    </div>
+  {:else}
+    {@render description(title ? "w-full" : onclose ? "min-w-0 flex-[1_1_0%]" : undefined)}
+  {/if}
   {#if actions}
     <div
       class={cn(
@@ -131,7 +139,7 @@
           ? "w-full flex-wrap"
           : onclose
             ? "order-last w-full flex-wrap text-hint @md/notice:order-none @md/notice:h-[1lh] @md/notice:w-auto @md/notice:shrink-0 @md/notice:flex-nowrap"
-            : "ml-auto shrink-0",
+            : "ml-auto max-w-full shrink-0 flex-wrap justify-end",
       )}
       data-notice-actions
     >

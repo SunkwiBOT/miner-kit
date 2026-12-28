@@ -152,7 +152,7 @@
         variant={BUTTON_VARIANTS[ButtonVariant.OUTLINE]}
         size={BUTTON_SIZES[ButtonSize.SM]}
         type={ButtonType.BUTTON}
-        class="h-6 border-primary-foreground/40 bg-transparent px-2 text-primary-foreground hover:bg-primary-foreground/10"
+        class="min-h-6 py-0 border-primary-foreground/40 bg-transparent px-2 text-primary-foreground hover:bg-primary-foreground/10"
         aria-label={t.demo_tour_button()}
         onclick={() => (tourOpen = true)}
       >
@@ -169,7 +169,7 @@
                   {...props}
                   variant={BUTTON_VARIANTS[ButtonVariant.OUTLINE]}
                   size={BUTTON_SIZES[ButtonSize.SM]}
-                  class="h-6 border-primary-foreground/40 bg-transparent px-2 text-primary-foreground hover:bg-primary-foreground/10"
+                  class="min-h-6 py-0 border-primary-foreground/40 bg-transparent px-2 text-primary-foreground hover:bg-primary-foreground/10"
                   aria-label={t.demo_simulate_button()}
                   aria-expanded={simulateOpen}
                 >

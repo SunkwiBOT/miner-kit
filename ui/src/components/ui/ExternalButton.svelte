@@ -65,7 +65,7 @@
       size={iconSize}
       class={iconClass}
     />{/if}
-  <span class="truncate"><RichText text={label} control={true} lead={icon} /></span>
+  <span class="min-w-0"><RichText text={label} control={true} lead={icon} /></span>
   <!-- ! Unlike a text link, a button that opens an external page always shows the mark. -->
   <Icon name={IconName.EXTERNAL} size={iconSize} class="opacity-70" />
 </Button>

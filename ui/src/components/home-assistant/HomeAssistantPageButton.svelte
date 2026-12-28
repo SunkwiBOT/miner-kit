@@ -41,7 +41,7 @@
       className,
     )}
   >
-    <span class="truncate">{label}</span>
+    <span>{label}</span>
     <Icon name={IconName.EXTERNAL} size={iconSize} class="opacity-70" />
   </Button>
 {/if}

@@ -347,9 +347,10 @@ export const placesNotice = (
   };
 };
 
-// ! The overview's modules: always the credited places plus the Drop's (the Drop or badge, then
-// the points places), a place the settings close shown with why and the setting that opens it.
-// With one place, the first one takes the Drop or badge, else a points channel.
+// ! The overview's modules: the Drop or badge's place, then the points places. A side turned off by
+// its switch is a choice: its places are left out, unless both are off and nothing else would show.
+// A place the « slots » mode closes stays, with why and the setting that opens it. With one place,
+// the first one takes the Drop or badge, else a points channel.
 export enum PlaceKind {
   DROP = "DROP",
   POINTS = "POINTS",
@@ -390,9 +391,8 @@ const oneChannel = (): PlaceType => ({
 const repeat = (place: PlaceType, count: number): PlaceType[] =>
   Array.from({ length: count }, () => place);
 
-export const placeLayout = (facts: PlaceFactsType, platform: PlacesPlatformType): PlaceType[] => {
-  const pointsRest = repeat(on(PlaceKind.POINTS), facts.credited - 1);
-  const campaignsOff: PlaceType = {
+const allOff = (platform: PlacesPlatformType): PlaceType[] => [
+  {
     kind: PlaceKind.DROP,
     off: {
       title: t.overview_off_drops_title(),
@@ -401,29 +401,32 @@ export const placeLayout = (facts: PlaceFactsType, platform: PlacesPlatformType)
       switches: campaignSwitches(),
       open: openCampaignMasters,
     },
-  };
+  },
+  {
+    kind: PlaceKind.POINTS,
+    off: {
+      title: t.overview_off_points_title(),
+      text: t.overview_off_points_text({ setting: linkMarker(0) }),
+      links: (accountId) => [
+        { label: POINTS_SWITCH.label(), open: () => openPointsMaster(accountId) },
+      ],
+      switches: [POINTS_SWITCH],
+      open: openPointsMaster,
+    },
+  },
+];
 
+export const placeLayout = (facts: PlaceFactsType, platform: PlacesPlatformType): PlaceType[] => {
   if (!facts.points) {
-    const off: PlaceType = {
-      kind: PlaceKind.POINTS,
-      off: {
-        title: t.overview_off_points_title(),
-        text: t.overview_off_points_text({ setting: linkMarker(0) }),
-        links: (accountId) => [
-          { label: POINTS_SWITCH.label(), open: () => openPointsMaster(accountId) },
-        ],
-        switches: [POINTS_SWITCH],
-        open: openPointsMaster,
-      },
-    };
-
-    return [facts.campaigns ? on(PlaceKind.DROP) : campaignsOff, ...repeat(off, facts.credited)];
+    return facts.campaigns ? [on(PlaceKind.DROP)] : allOff(platform);
   }
+
+  const pointsRest = repeat(on(PlaceKind.POINTS), facts.credited - 1);
 
   if (!facts.campaigns) {
     return facts.places === 1
-      ? [campaignsOff, on(PlaceKind.POINTS), ...repeat(oneChannel(), facts.credited - 1)]
-      : [campaignsOff, on(PlaceKind.POINTS), ...pointsRest];
+      ? [on(PlaceKind.POINTS), ...repeat(oneChannel(), facts.credited - 1)]
+      : [on(PlaceKind.POINTS), ...pointsRest];
   }
 
   if (facts.places === 1) {
@@ -456,13 +459,13 @@ export const placeLayout = (facts: PlaceFactsType, platform: PlacesPlatformType)
   ];
 };
 
-// ! Nothing watched at all, while something is farmed: what the account waits for.
 // ! In place of a list of the account's own that is empty: whether it could be read at all.
 export const accountUnread = (
   account: AccountSnapshotType,
   platform: PlacesPlatformType,
 ): string | null => unreadSentence(placesUnread(account, platform));
 
+// ! Nothing watched at all, while something is farmed: what the account waits for.
 export const idleSentence = (facts: PlaceFactsType): string => {
   if (facts.unread) {
     return facts.unread === PlacesUnread.READING ? t.overview_reading() : t.overview_idle_unread();

@@ -16,20 +16,26 @@
   import { ticker } from "../../lib/state/ticker.svelte";
   import Badge from "./Badge.svelte";
 
-  type AccountStatusBadgesPropsType = { account: AccountSnapshotType };
+  // ! `iconOnly`: the badges with no room for their words, `farmed` counting from the last of those
+  // that say what the account farms.
+  type AccountStatusBadgesPropsType = {
+    account: AccountSnapshotType;
+    iconOnly?: { farmed: number; state: boolean };
+  };
 
-  let { account }: AccountStatusBadgesPropsType = $props();
+  let { account, iconOnly }: AccountStatusBadgesPropsType = $props();
 
   const current = $derived(accountState(account, ticker.now));
 
   const miners = $derived(current === AccountState.PAUSED ? [] : activeMinerGroups(account));
 </script>
 
-{#each miners as kinds (kinds.join())}<Badge
+{#each miners as kinds, index (kinds.join())}<Badge
     text={miningBadgeText(kinds)}
     meaning={MINER_MEANINGS[kinds[0]]}
     icon={MINER_ICONS[kinds[0]]}
     hint={kinds.map((kind) => MINING_BADGE_HINTS[kind]())}
+    iconOnly={index >= miners.length - (iconOnly?.farmed ?? 0)}
   />{/each}
 {#if miners.length === 0 || current === AccountState.ERROR || current === AccountState.WARNING}
   <Badge
@@ -38,5 +44,6 @@
     icon={ACCOUNT_STATE_ICONS[current]}
     hint={accountStateHint(account, current, ticker.now)}
     wraps
+    iconOnly={iconOnly?.state}
   />
 {/if}

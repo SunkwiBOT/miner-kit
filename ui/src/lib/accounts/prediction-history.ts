@@ -3,7 +3,7 @@ import { t } from "../i18n/i18n.svelte";
 import { changeAccounts, chosenSettingSwitched } from "../state/bulk.svelte";
 
 // ! From the notices that name the accounts whose predictions are not recorded: those accounts.
-export const recordPredictions = (accounts: AccountSnapshotType[]): Promise<void> =>
+export const recordPredictions = (accounts: AccountSnapshotType[]): Promise<boolean> =>
   changeAccounts(
     accounts.map((account) => account.id),
     chosenSettingSwitched(t.account_points_prediction_history(), true),

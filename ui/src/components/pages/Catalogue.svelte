@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { SnapshotType } from "../../lib/bindings/SnapshotType";
-  import { describeCode } from "../../lib/errors/errors.utils";
+  import { describeCode, isLogged } from "../../lib/errors/errors.utils";
   import { t } from "../../lib/i18n/i18n.svelte";
   import { SITE } from "../../lib/partners.constants";
   import { openSearch, openTab, showSearch, showTab } from "../../lib/state/router";
@@ -26,14 +26,16 @@
   import ErrorLogsLink from "../ui/ErrorLogsLink.svelte";
   import PageBody from "../ui/PageBody.svelte";
   import PageHeader from "../ui/PageHeader.svelte";
+  import LoadingSkeleton from "../ui/LoadingSkeleton.svelte";
   import LiveText from "../ui/LiveText.svelte";
+  import RetryButton from "../ui/RetryButton.svelte";
   import SearchField from "../ui/SearchField.svelte";
   import Filter from "../ui/Filter.svelte";
   import Segmented from "../ui/Segmented.svelte";
   import { IconName } from "../../lib/icons.constants";
   import { CATALOGUE_SORTS } from "../catalogue/catalogue.constants";
   import { ListSize } from "../ui/virtual-list.constants";
-  import { catalogue } from "../../lib/catalogue/catalogue.svelte";
+  import { catalogue, catalogueUnread, loadCatalog } from "../../lib/catalogue/catalogue.svelte";
   import type { CampaignType } from "../../lib/bindings/CampaignType";
   import { shownApart } from "../../lib/state/page-views";
   import { PLATFORM_CAMPAIGN_KINDS } from "../../platform/drops-tabs";
@@ -48,13 +50,18 @@
   // other: no kind shows them all.
   const DROPS_KIND = "drops";
 
+  const unread = $derived(catalogueUnread(snapshot));
+  // ! The miner's own failed read says more than this page's.
+  const pageProblem = $derived(unread && !snapshot.catalog.problem ? catalogue.problem : null);
+  const problem = $derived(snapshot.catalog.problem ?? pageProblem);
+
   const kinds = [
     {
       value: DROPS_KIND,
       label: () => t.nav_kind_drops(),
       icon: IconName.GIFT,
       meaning: BadgeMeaning.DROPS,
-      count: () => runningCampaigns(catalogue.campaigns, ticker.now).length,
+      count: () => (unread ? undefined : runningCampaigns(catalogue.campaigns, ticker.now).length),
     },
     ...PLATFORM_CATALOGUE_KINDS,
   ];
@@ -103,13 +110,20 @@
     Object.values(CampaignFilter).map((value) => ({
       value,
       label: filterLabels[value](),
-      count: matching(lists[value]).length,
+      count: unread ? undefined : matching(lists[value]).length,
       total: lists[value].length,
     })),
   );
 </script>
 
-{#snippet logs()}<ErrorLogsLink accountId={null} />{/snippet}
+{#snippet failed()}
+  <span class="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-hint">
+    {#if pageProblem}
+      <RetryButton onclick={() => loadCatalog(snapshot.catalog.read_at, false)} />
+    {/if}
+    {#if !pageProblem || isLogged(pageProblem)}<ErrorLogsLink accountId={null} />{/if}
+  </span>
+{/snippet}
 
 <PageBody>
   {#if PLATFORM_CATALOGUE_KINDS.length > 0}
@@ -188,15 +202,19 @@
           onchange={(next) => showTab(CAMPAIGN_FILTER_PARAM, next)}
         />{/snippet}
       {#snippet empty()}
-        <EmptyState
-          text={snapshot.catalog.problem
-            ? t.dashboard_catalog_error({ error: describeCode(snapshot.catalog.problem) })
-            : filter === CampaignFilter.RUNNING && lists[filter].length === 0
-              ? t.catalogue_none()
-              : t.catalogue_empty()}
-          icon={IconName.GIFT}
-          action={snapshot.catalog.problem ? logs : undefined}
-        />
+        {#if unread && !problem}
+          <LoadingSkeleton rows={6} />
+        {:else}
+          <EmptyState
+            text={problem
+              ? t.dashboard_catalog_error({ error: describeCode(problem) })
+              : filter === CampaignFilter.RUNNING && lists[filter].length === 0
+                ? t.catalogue_none()
+                : t.catalogue_empty()}
+            icon={IconName.GIFT}
+            action={problem ? failed : undefined}
+          />
+        {/if}
       {/snippet}
     </CampaignBrowser>
     <CampaignChooserDialog

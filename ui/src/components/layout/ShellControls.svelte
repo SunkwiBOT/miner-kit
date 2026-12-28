@@ -23,9 +23,10 @@
   import { IconName } from "../../lib/icons.constants";
   import { MenuAlign } from "../ui/menu.constants";
 
-  type ShellControlsPropsType = { snapshot: SnapshotType; align: MenuAlign };
+  // ! `short`: the language by its code, where room is short.
+  type ShellControlsPropsType = { snapshot: SnapshotType; align: MenuAlign; short?: boolean };
 
-  let { snapshot, align }: ShellControlsPropsType = $props();
+  let { snapshot, align, short = false }: ShellControlsPropsType = $props();
 
   const languages = $derived(languageOptions());
 
@@ -89,12 +90,13 @@
   };
 </script>
 
-<div class="min-w-0">
+<div class="min-w-0 md:shrink-0">
   <Select
     value={locale.preference}
     options={languages}
     label={t.topbar_language()}
     {align}
+    short={short ? locale.current.toUpperCase() : undefined}
     onchange={(language) => setPreference({ language })}
   />
 </div>

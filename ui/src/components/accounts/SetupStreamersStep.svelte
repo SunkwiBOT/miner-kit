@@ -6,6 +6,8 @@
   import { t } from "../../lib/i18n/i18n.svelte";
   import { IconName } from "../../lib/icons.constants";
   import { personMarker } from "../../lib/text.utils";
+  import { withoutOwnChannel } from "../../lib/accounts/own-channel";
+  import OwnChannelLeftOut from "../account/OwnChannelLeftOut.svelte";
   import StreamerImport from "../account/StreamerImport.svelte";
   import ConfirmDialog from "../ui/ConfirmDialog.svelte";
   import RichText from "../ui/RichText.svelte";
@@ -32,6 +34,13 @@
   let removing = $state<string | null>(null);
   let importer = $state<ReturnType<typeof StreamerImport>>();
 
+  const ownLeftOut = $derived(
+    owners.filter(
+      (owner) =>
+        withoutOwnChannel(owner, streamers, (login) => channelFor(login)?.id).length <
+        streamers.length,
+    ),
+  );
   const removingChannel = $derived(removing ? channelFor(removing) : undefined);
 
   const confirmRemove = (): void => {
@@ -66,6 +75,7 @@
       </li>
     {/each}
   </NameList>
+  <OwnChannelLeftOut accounts={ownLeftOut} />
 {/if}
 <StreamerImport
   bind:this={importer}

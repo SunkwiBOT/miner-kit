@@ -355,8 +355,8 @@
 {/snippet}
 
 {#snippet listHeader()}
-  <span class="flex min-w-0 flex-1 items-center gap-3 max-sm:basis-full" data-channel-search>
-    <span class="w-full max-w-64 max-sm:max-w-none">
+  <span class="flex min-w-48 flex-1 items-center gap-3 max-sm:basis-full" data-channel-search>
+    <span class="w-full max-w-64 min-w-48 max-sm:max-w-none">
       <SearchField
         bind:value={() => query, onsearch}
         busy={false}

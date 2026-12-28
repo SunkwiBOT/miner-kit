@@ -19,7 +19,7 @@
   } from "../../lib/channels/channels.svelte";
   import { t } from "../../lib/i18n/i18n.svelte";
   import { saveAccountSettings } from "../../lib/state/account-settings.svelte";
-  import { ownsChannel } from "../../lib/accounts/own-channel";
+  import { withoutOwnChannel } from "../../lib/accounts/own-channel";
   import { PLATFORM_FARM_SWITCHES } from "../../platform/account-switches";
   import { PLATFORM_SETUP_STREAMERS_SWITCH as setupSwitch } from "../../platform/accounts";
   import { account as accountOf, app } from "../../lib/state/app.svelte";
@@ -217,12 +217,7 @@
     // ! An account's own channel, copied from another account's list, stays out of its own; one
     // it already stores is kept.
     const streamersFor = (subject: AccountSnapshotType): StreamerSettingsType[] => {
-      const stored = subject.settings.channel_points.streamers;
-      const kept = picked.streamers.filter(
-        (streamer) =>
-          !ownsChannel(subject, channelFor(streamer.login)?.id) ||
-          stored.some((item) => item.login === streamer.login),
-      );
+      const kept = withoutOwnChannel(subject, picked.streamers, (login) => channelFor(login)?.id);
 
       return setupSwitch?.offered(subject) ? setupSwitch.apply(kept, picked.switchOn) : kept;
     };

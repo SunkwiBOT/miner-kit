@@ -3,6 +3,7 @@
     copySettings,
     EVERY_SETTING,
     nothingCopied,
+    ownChannelsLeftOut,
     type SettingsCopyType,
   } from "../../../lib/accounts/settings-copy";
   import type { AccountSnapshotType } from "../../../lib/bindings/AccountSnapshotType";
@@ -15,6 +16,7 @@
   import RichText from "../../ui/RichText.svelte";
   import TextButton from "../../ui/TextButton.svelte";
   import { ButtonSize, ButtonType, ButtonVariant } from "../../ui/button.constants";
+  import OwnChannelLeftOut from "../OwnChannelLeftOut.svelte";
   import SettingsCopyFields from "./SettingsCopyFields.svelte";
 
   type AccountCopySectionPropsType = { account: AccountSnapshotType };
@@ -50,9 +52,8 @@
   const copy = async (): Promise<void> => {
     if (source) {
       copying = true;
-      await copySettings(source, [account], parts);
+      asking = !(await copySettings(source, [account], parts));
       copying = false;
-      asking = false;
     }
   };
 </script>
@@ -95,10 +96,14 @@
   text={replaced}
   people={source ? [accountPerson(account), accountPerson(source)] : []}
   confirmLabel={t.common_copy()}
-  busyLabel={t.common_saving()}
+  busyLabel={t.common_copying()}
   confirmIcon={IconName.COPY}
   confirmVariant={ButtonVariant.PRIMARY}
   busy={copying}
   onconfirm={copy}
   oncancel={() => (asking = false)}
-/>
+>
+  {#snippet extra()}
+    {#if source}<OwnChannelLeftOut accounts={ownChannelsLeftOut(source, [account], parts)} />{/if}
+  {/snippet}
+</ConfirmDialog>

@@ -118,7 +118,7 @@
     {/if}
     <span class={cn(RAISED_CLASSES, "inline-flex max-w-full flex-wrap items-center gap-1.5")}>
       {#if !c && !item?.name}<Badge {...badgeProps(UNKNOWN_CAMPAIGN_VIEW)} />{/if}
-      <Badge {...state ?? queueReasonView(item?.reason ?? QueueReason.ORDERED)} />
+      <Badge {...state ?? queueReasonView(item?.reason ?? QueueReason.ORDERED)} wraps={true} />
       {#if why}
         <WhyBadge reasons={why.reasons} delays={why.delays} />
       {:else if left}

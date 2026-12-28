@@ -14,6 +14,7 @@
   import { updateAccountSettings } from "../../lib/state/account-settings.svelte";
   import { announceChange, settingsImported } from "../../lib/state/bulk.svelte";
   import { code, strong } from "../../lib/text.utils";
+  import OwnChannelLeftOut from "../account/OwnChannelLeftOut.svelte";
   import ActionButton from "../ui/ActionButton.svelte";
   import CheckList from "../ui/CheckList.svelte";
   import Dialog from "../ui/Dialog.svelte";
@@ -60,7 +61,12 @@
     onclose();
   };
 
-  const read = async (file: File | undefined): Promise<void> => {
+  const read = async (chosen: HTMLInputElement): Promise<void> => {
+    const file = chosen.files?.[0];
+
+    // ! Emptied, or a browser says nothing of the same file chosen again once corrected.
+    chosen.value = "";
+
     if (!file) {
       return;
     }
@@ -88,7 +94,11 @@
       announceChange(sources, settingsImported);
     }
 
-    close();
+    if (sources.length === chosen.length) {
+      close();
+    } else {
+      picked = chosen.map((row) => row.account.id).filter((id) => !sources.includes(id));
+    }
   };
 </script>
 
@@ -112,7 +122,7 @@
         class="hidden"
         type="file"
         accept="application/json,.json"
-        onchange={(event) => void read(event.currentTarget.files?.[0])}
+        onchange={(event) => void read(event.currentTarget)}
       />
       <TextButton
         label={t.home_import_choose()}
@@ -152,6 +162,9 @@
         noneLabel={t.common_select_none()}
         empty={t.home_import_no_match()}
         onchange={(value) => (picked = value)}
+      />
+      <OwnChannelLeftOut
+        accounts={rows.filter((row) => row.ownLeftOut).map((row) => row.account)}
       />
       {#if plan.skipped.length > 0}
         <p class="text-muted-foreground">

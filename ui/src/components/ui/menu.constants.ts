@@ -18,7 +18,7 @@ export const MENU_ITEM_CLASSES =
 
 // ! A select's button never cuts what it shows (« … »): its summary wraps, the button growing a line.
 export const SELECT_TRIGGER_CLASSES =
-  "h-auto min-h-9 w-full min-w-0 justify-between py-1.5 text-left font-normal whitespace-normal";
+  "h-auto min-h-9 w-full min-w-0 justify-between py-1.5 font-normal";
 
 export const SELECT_SUMMARY_CLASSES = "min-w-0 [overflow-wrap:anywhere]";
 

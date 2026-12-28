@@ -7,9 +7,9 @@
   import { BadgeMeaning } from "../../lib/badge-meanings.constants";
   import { IconName } from "../../lib/icons.constants";
 
-  type QuietWindowBadgePropsType = { class?: string };
+  type QuietWindowBadgePropsType = { iconOnly?: boolean };
 
-  let { class: className }: QuietWindowBadgePropsType = $props();
+  let { iconOnly = false }: QuietWindowBadgePropsType = $props();
 
   const quietWindow = $derived(app.snapshot?.settings.quiet_window);
   const active = $derived(app.snapshot?.quiet_window_active ?? false);
@@ -17,7 +17,7 @@
 
 {#if active && quietWindow}
   <Badge
-    class={className}
+    {iconOnly}
     text={t.quiet_window_title()}
     meaning={BadgeMeaning.PAUSED}
     icon={IconName.MOON}

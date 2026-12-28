@@ -96,7 +96,7 @@
       aria-busy={busy}
       onclick={copy}
     >
-      {@render mark()}<span class="truncate">{copied ? copiedLabel : label}</span>
+      {@render mark()}<span class="min-w-0">{copied ? copiedLabel : label}</span>
     </Button>
   {/snippet}
   {#if hint}

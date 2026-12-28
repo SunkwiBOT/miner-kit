@@ -5,7 +5,7 @@
   import TextButton from "../ui/TextButton.svelte";
   import { cn } from "$lib/utils";
   import { runningCampaigns } from "../../lib/catalogue/timeline.utils";
-  import { catalogue } from "../../lib/catalogue/catalogue.svelte";
+  import { catalogue, catalogueUnread } from "../../lib/catalogue/catalogue.svelte";
   import { t } from "../../lib/i18n/i18n.svelte";
   import { REPO_URL } from "../../platform/platform.constants";
   import { SOURCE_URL } from "../../lib/updates/source.constants";
@@ -91,11 +91,13 @@
           page: Page.CATALOGUE,
           label: t.nav_catalogue(),
           count:
-            runningCampaigns(catalogue.campaigns, ticker.now).length +
-            PLATFORM_CATALOGUE_KINDS.reduce(
-              (sum, kind) => (kind.apart ? sum : sum + kind.count()),
-              0,
-            ),
+            app.snapshot && !catalogueUnread(app.snapshot)
+              ? runningCampaigns(catalogue.campaigns, ticker.now).length +
+                PLATFORM_CATALOGUE_KINDS.reduce(
+                  (sum, kind) => (kind.apart ? sum : sum + kind.count()),
+                  0,
+                )
+              : undefined,
         },
         { page: Page.HISTORY, label: t.nav_history() },
         { page: Page.STATS, label: t.nav_stats() },
@@ -432,7 +434,7 @@ browser compares all it paints after them with each one, on every frame of a scr
         size={ButtonSize.MD}
         type={ButtonType.BUTTON}
         disabled={false}
-        class="h-auto min-h-8 w-full items-start justify-start py-1.5 text-left leading-snug whitespace-normal [&>svg]:my-[calc((1lh-1rem)/2)]"
+        class="w-full items-start justify-start py-1.5 leading-snug [&>svg]:my-[calc((1lh-1rem)/2)]"
         onclick={() => {
           app.navDrawer = false;
           app.feedbackDialog = true;

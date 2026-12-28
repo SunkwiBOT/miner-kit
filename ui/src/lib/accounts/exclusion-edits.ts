@@ -124,7 +124,7 @@ export const editExclusion = (
   name: string,
   sides: readonly ExclusionSide[],
   on: boolean,
-): Promise<void> => {
+): Promise<boolean> => {
   const before = held(account.settings.exclusions, ref);
   const after = sidesAfter(account.settings.exclusions, ref, sides, on);
   const kind =

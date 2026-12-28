@@ -2,6 +2,7 @@ import { tick, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 import { SvelteMap } from "svelte/reactivity";
 
+import { rowLists } from "../../lib/state/row-lists";
 import { SCROLL_IDLE_MS, scrolling } from "../../lib/state/scrolling";
 import {
   ITEMS_A_FRAME,
@@ -36,28 +37,10 @@ type ListWindowSourceType = {
   gap: () => number;
 };
 
-const windows = new Set<ListWindow>();
-
 const keepers = new WeakMap<HTMLElement, ListWindow>();
 
 // ! Under half a pixel, a layout's rounding, never a move.
 const MOVED_PX = 0.5;
-
-// ! A row asked for from elsewhere (a link to it): the list holding it scrolls it into view, its
-// own box or the page. False when no list on screen holds it.
-export const revealRow = (key: string): boolean => {
-  for (const list of windows) {
-    const index = list.indexOf(key);
-
-    if (index >= 0) {
-      void list.reveal(index);
-
-      return true;
-    }
-  }
-
-  return false;
-};
 
 // ! The one mechanism behind every long list: it stands in its own box as tall as its first rows
 // (`ListSize.BOX`, `cap`) or at its whole height (`ListSize.WHOLE`), and draws only the rows near
@@ -530,7 +513,7 @@ export class ListWindow {
       }
     });
 
-    windows.add(this);
+    rowLists.add(this);
     target.addEventListener("scroll", scrolled, { passive: true });
     resized.observe(this.#scroller ?? document.documentElement);
     resized.observe(element);
@@ -573,7 +556,7 @@ export class ListWindow {
         this.#release(body);
       }
 
-      windows.delete(this);
+      rowLists.delete(this);
       target.removeEventListener("scroll", scrolled);
       resized.disconnect();
       measured.disconnect();

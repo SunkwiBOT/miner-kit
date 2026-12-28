@@ -25,7 +25,7 @@ const save = (
   account: AccountSnapshotType,
   said: ChangeToastType,
   apply: (settings: AccountSettingsType) => void,
-): Promise<void> => changeAccounts([account.id], said, apply);
+): Promise<boolean> => changeAccounts([account.id], said, apply);
 
 const editRow = (
   settings: AccountSettingsType,
@@ -39,7 +39,7 @@ export const moveFarmRow = (
   account: AccountSnapshotType,
   rows: FarmRowType[],
   moved: FarmRowType,
-): Promise<void> => {
+): Promise<boolean> => {
   const kinds = rows.map((row) => row.kind);
   const place = placeOf(kinds, moved.kind);
 
@@ -66,7 +66,7 @@ export const setFarmRowOn = (
   account: AccountSnapshotType,
   kind: FarmRowKind,
   enabled: boolean,
-): Promise<void> =>
+): Promise<boolean> =>
   save(account, settingSwitched(PLATFORM_FARM_ROWS[kind].label(), enabled), (settings) =>
     editRow(settings, kind, (row) => ({ ...row, enabled })),
   );
@@ -76,7 +76,7 @@ export const setFarmRowChoice = (
   kind: FarmRowKind,
   chosen: FarmRowChoice,
   choice: string,
-): Promise<void> =>
+): Promise<boolean> =>
   save(account, settingValue(PLATFORM_FARM_ROWS[kind].label(), choice), (settings) =>
     editRow(settings, kind, (row) => ({
       ...row,
@@ -90,7 +90,7 @@ export const setFarmSort = (
   sort: FarmSort,
   setting: string,
   choice: string,
-): Promise<void> =>
+): Promise<boolean> =>
   save(account, settingValue(setting, choice), (settings) => (settings.farm.sort = sort));
 
 // ! Every master switch, the campaign sides' and channel points', saves at once like the rest.
@@ -98,7 +98,7 @@ export const setFarmSwitch = (
   account: AccountSnapshotType,
   farmSwitch: FarmSwitchType,
   on: boolean,
-): Promise<void> =>
+): Promise<boolean> =>
   save(account, settingSwitched(farmSwitch.label(), on), (settings) =>
     farmSwitch.set(settings, on),
   );
@@ -116,7 +116,7 @@ export const turnOnAlone = (
 export const setSlotsMode = (
   account: AccountSnapshotType,
   view: SlotsModeViewType,
-): Promise<void> =>
+): Promise<boolean> =>
   save(
     account,
     settingValue(t.account_slots_title(), view.title()),
@@ -128,7 +128,7 @@ export const moveSinglePriority = (
   account: AccountSnapshotType,
   order: SlotPurposeKind[],
   moved: SlotPurposeKind,
-): Promise<void> => {
+): Promise<boolean> => {
   const place = placeOf(order, moved);
 
   return save(
@@ -150,11 +150,11 @@ export const saveSwitch = (
   setting: string,
   on: boolean,
   apply: (settings: AccountSettingsType) => void,
-): Promise<void> => save(account, settingSwitched(setting, on), apply);
+): Promise<boolean> => save(account, settingSwitched(setting, on), apply);
 
 export const saveValue = (
   account: AccountSnapshotType,
   setting: string,
   choice: string,
   apply: (settings: AccountSettingsType) => void,
-): Promise<void> => save(account, settingValue(setting, choice), apply);
+): Promise<boolean> => save(account, settingValue(setting, choice), apply);

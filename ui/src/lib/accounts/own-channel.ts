@@ -15,6 +15,23 @@ export const ownedByAny = (
   channelId: string | undefined,
 ): boolean => accounts.some((account) => ownsChannel(account, channelId));
 
+// ! A list taken from elsewhere (another account, a file) without this account's own channel, which
+// the core refuses with the whole save; one it already stores stays. A channel whose id is not
+// known is told by its login.
+export const withoutOwnChannel = <T extends { login: string }>(
+  account: AccountSnapshotType,
+  streamers: T[],
+  channelId: (login: string) => string | undefined,
+): T[] => {
+  const stored = account.settings.channel_points.streamers;
+
+  return streamers.filter(
+    ({ login }) =>
+      !(login === account.login || ownsChannel(account, channelId(login) ?? login)) ||
+      stored.some((streamer) => streamer.login === login),
+  );
+};
+
 // ! What a typed search names exactly: the channel's login or its display name.
 export const searchesChannel = (
   query: string,

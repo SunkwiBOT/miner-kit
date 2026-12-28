@@ -29,7 +29,7 @@
   const title = $derived(view.title?.());
 </script>
 
-<div class={cn("flex min-w-0 flex-1 flex-col gap-1.5", !on && "opacity-60")} data-rule={kind}>
+<div class={cn("flex min-w-0 flex-1 flex-col gap-1.5", !on && "opacity-75")} data-rule={kind}>
   <span class="flex flex-wrap items-center gap-1.5">
     {#each view.reasons as reason (reason)}<PointsReasonBadge {reason} />{/each}
   </span>

@@ -33,7 +33,7 @@
   const waiting = $derived(busy && fits);
 
   const measure = (face: HTMLElement): void => {
-    fits = face.scrollWidth <= face.clientWidth;
+    fits = face.scrollWidth <= face.clientWidth && face.scrollHeight <= face.clientHeight;
   };
 </script>
 

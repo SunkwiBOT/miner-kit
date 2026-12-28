@@ -112,6 +112,24 @@
     (step > 0 ? buttons.reverse() : buttons).find((button) => !button.disabled)?.focus();
   };
 
+  // ! The keyboard goes on to the line that takes its place, not back to the window's top.
+  const remove = async (index: number): Promise<void> => {
+    update(
+      rules.filter((_, at) => at !== index),
+      ownKeys().filter((_, at) => at !== index),
+    );
+    await tick();
+
+    const bins = [
+      ...(list?.querySelectorAll<HTMLButtonElement>("[data-rule-remove] button") ?? []),
+    ];
+
+    (
+      bins[Math.min(index, bins.length - 1)] ??
+      list?.querySelector<HTMLButtonElement>("[data-rule-add] button")
+    )?.focus();
+  };
+
   const add = (): void => {
     const kept = ownKeys();
 
@@ -150,8 +168,9 @@
           aria-label={t.bet_rule_line({ line: index + 1 })}
           data-bet-rule={index + 1}
         >
-          <div class="flex items-end gap-2">
-            <span class="min-w-0 flex-1">
+          <!-- ! The share keeps room for « 33.3 »: narrower, the buttons take a line of their own. -->
+          <div class="flex flex-wrap items-end gap-2">
+            <span class="min-w-44 flex-1">
               <FormField id="{field}-share" label={t.bet_rule_when()}>
                 <span class="flex items-center gap-2">
                   <span class="w-18 shrink-0">
@@ -179,7 +198,7 @@
                 </span>
               </FormField>
             </span>
-            <span class="flex h-8 shrink-0 items-center">
+            <span class="ml-auto flex h-8 shrink-0 items-center">
               <span class="contents" data-rule-moves={key}>
                 <IconButton
                   icon={IconName.ARROW_UP}
@@ -200,19 +219,18 @@
                   onclick={() => move(index, 1)}
                 />
               </span>
-              <IconButton
-                icon={IconName.TRASH}
-                label={t.bet_rule_remove({ line: index + 1 })}
-                busy={false}
-                disabled={false}
-                variant={ButtonVariant.DANGER_GHOST}
-                size={ButtonSize.SM}
-                onclick={() =>
-                  update(
-                    rules.filter((_, at) => at !== index),
-                    ownKeys().filter((_, at) => at !== index),
-                  )}
-              />
+              <span class="contents" data-rule-remove>
+                <IconButton
+                  icon={IconName.TRASH}
+                  label={t.bet_rule_remove({ line: index + 1 })}
+                  tooltip={t.confirm_remove()}
+                  busy={false}
+                  disabled={false}
+                  variant={ButtonVariant.DANGER_GHOST}
+                  size={ButtonSize.SM}
+                  onclick={() => void remove(index)}
+                />
+              </span>
             </span>
           </div>
           <div class="grid grid-cols-2 items-end gap-2 @sm:grid-cols-3">
@@ -278,15 +296,20 @@
     <p class="text-hint text-muted-foreground">{t.bet_rule_chance_hint()}</p>
   {/if}
   <div class="flex flex-wrap items-center gap-2">
-    <TextButton
-      label={t.bet_rule_add()}
-      icon={IconName.PLUS}
-      variant={ButtonVariant.OUTLINE}
-      size={ButtonSize.SM}
-      type={ButtonType.BUTTON}
-      disabled={rules.length >= limits.bet_rules_max}
-      onclick={add}
-    />
+    <span class="contents" data-rule-add>
+      <TextButton
+        label={t.bet_rule_add()}
+        icon={IconName.PLUS}
+        variant={ButtonVariant.OUTLINE}
+        size={ButtonSize.SM}
+        type={ButtonType.BUTTON}
+        disabled={false}
+        reason={rules.length >= limits.bet_rules_max
+          ? t.bet_rule_add_maximum({ maximum: strong(limits.bet_rules_max) })
+          : undefined}
+        onclick={add}
+      />
+    </span>
     {#if rules.length > 0}
       <CopyButton
         text={() => rulesText(rules)}

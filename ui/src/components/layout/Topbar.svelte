@@ -25,9 +25,12 @@
   import { ButtonSize, ButtonType, ButtonVariant } from "../ui/button.constants";
   import { IconName } from "../../lib/icons.constants";
   import { MenuAlign } from "../ui/menu.constants";
+  import { cn } from "$lib/utils";
   import UpdateBadge from "../updates/UpdateBadge.svelte";
   import UpdateConfirmDialog from "../updates/UpdateConfirmDialog.svelte";
   import ShellControls from "./ShellControls.svelte";
+  import { fitLine } from "./fit-line.utils";
+  import { Tight } from "./layout.constants";
 
   type TopbarPropsType = { title: string; section: string | null };
 
@@ -39,6 +42,11 @@
     current !== null && accountState(current, ticker.now) === AccountState.PAUSED,
   );
 
+  let tight = $state(Tight.NONE);
+  const farmed = $derived(
+    tight >= Tight.FARMED ? Number.POSITIVE_INFINITY : tight >= Tight.ONE_FARMED ? 1 : 0,
+  );
+
   let refreshing = $state(false);
 
   const refreshAccount = async (id: string): Promise<void> => {
@@ -48,8 +56,17 @@
   };
 </script>
 
+<!-- ! One line beside the sidebar, in every language: what lacks room is said shorter, in the order of
+`Tight`. No badge ever goes: one left with its icon says its words in its tip. The page's name goes
+last, as the sidebar marks it too. -->
 <header
-  class="@container flex min-h-14 flex-wrap items-center gap-2.5 border-b bg-card px-6 py-2.5 max-md:gap-2 max-md:px-3"
+  class={cn(
+    // ! A badge that eases to its new width would be measured halfway.
+    "flex min-h-14 items-center border-b bg-card px-6 py-2.5 max-md:px-3 **:data-meaning:transition-none",
+    wideLayout.current && tight < Tight.SECOND_LINE ? "flex-nowrap" : "flex-wrap",
+    tight >= Tight.LANGUAGE ? "gap-1.5" : "gap-2.5 max-md:gap-2",
+  )}
+  {@attach fitLine(Tight.SECOND_LINE, (step) => (tight = step))}
 >
   {#if !wideLayout.current}
     <IconButton
@@ -68,7 +85,7 @@
   <h1 class="flex min-w-0 text-xl font-semibold max-md:text-lg">
     <Parts class="[&>.parts-row]:flex-nowrap">
       <Part><span class="truncate">{title}</span></Part>
-      {#if section}<Part class="shrink-[100] @max-[45rem]:hidden">
+      {#if section && wideLayout.current && tight < Tight.SECTION}<Part class="shrink-[100]">
           <span class="truncate">{section}</span>
         </Part>{/if}
     </Parts>
@@ -76,16 +93,18 @@
   {#if BETA_PAGES.has(app.page)}<BetaBadge />{/if}
   <span class="flex-1"></span>
   <UpdateBadge />
-  {#if app.page !== Page.HOME}<QuietWindowBadge class="@max-[50rem]:hidden" />{/if}
+  {#if app.page !== Page.HOME}
+    <QuietWindowBadge iconOnly={!wideLayout.current || tight >= Tight.STATE} />
+  {/if}
+  {#if current && (paused || wideLayout.current)}
+    <span class={cn("contents", paused && "max-md:order-last max-md:flex max-md:basis-full")}>
+      <AccountStatusBadges
+        account={current}
+        iconOnly={wideLayout.current ? { farmed, state: tight >= Tight.STATE } : undefined}
+      />
+    </span>
+  {/if}
   {#if current}
-    {#if paused}<span
-        class="contents @max-[40rem]:order-last @max-[40rem]:flex @max-[40rem]:basis-full"
-      >
-        <AccountStatusBadges account={current} />
-      </span>
-    {:else if wideLayout.current}<span class="contents @max-[65rem]:hidden">
-        <AccountStatusBadges account={current} />
-      </span>{/if}
     {#if current.status === AccountStatus.LOGIN_REQUIRED}
       <TextButton
         label={t.accounts_login_again()}
@@ -110,7 +129,11 @@
     {/if}
   {/if}
   {#if app.snapshot && wideLayout.current}
-    <ShellControls snapshot={app.snapshot} align={MenuAlign.RIGHT} />
+    <ShellControls
+      snapshot={app.snapshot}
+      align={MenuAlign.RIGHT}
+      short={tight >= Tight.LANGUAGE}
+    />
   {/if}
 </header>
 
