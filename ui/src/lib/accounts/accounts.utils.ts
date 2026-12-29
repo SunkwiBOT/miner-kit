@@ -132,7 +132,7 @@ export const accountStateLabel = (
     const groups = activeMinerGroups(account);
 
     if (groups.length > 0) {
-      return groups.map(miningBadgeText).join(" · ");
+      return groups.map((kinds) => miningBadgeText(kinds, account.settings)).join(" · ");
     }
 
     return idleOnPurpose(account) ? t.overview_nothing_title() : STATUS_LABELS[account.status]();
@@ -173,7 +173,7 @@ export const accountStateHint = (
     const miners = activeMiners(account);
 
     if (miners.length > 0) {
-      return miners.map((kind) => MINING_BADGE_HINTS[kind]());
+      return miners.map((kind) => MINING_BADGE_HINTS[kind]({ settings: account.settings }));
     }
 
     return idleOnPurpose(account)

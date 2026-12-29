@@ -96,7 +96,7 @@
           {#if a.nickname}<span class="text-hint">{a.display_name}</span>{/if}
           {#each switchedMinerGroups(a.settings) as kinds (kinds.join())}
             <Badge
-              text={miningBadgeText(kinds)}
+              text={miningBadgeText(kinds, a.settings)}
               meaning={MINER_MEANINGS[kinds[0]]}
               icon={MINER_ICONS[kinds[0]]}
             />

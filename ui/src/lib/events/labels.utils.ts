@@ -1,3 +1,4 @@
+import type { AccountSettingsType } from "../bindings/AccountSettingsType";
 import { EventCategory } from "../bindings/EventCategory";
 import { EventKind } from "../bindings/EventKind";
 import { MinerKind } from "../bindings/MinerKind";
@@ -43,21 +44,31 @@ export const EVENT_KIND_LABELS: Record<EventKind, () => string> = {
   ...PLATFORM_EVENT_KIND_LABELS,
 };
 
-export const MINING_BADGE_TEXTS: Record<MinerKind, () => string> = {
+// ! What a mining badge stands for: a watch or an event, or, with its settings, all an account farms.
+export type MiningOfType = {
+  miner?: MinerKind;
+  badgeless_quest?: boolean;
+  settings?: AccountSettingsType;
+};
+
+export const MINING_BADGE_TEXTS: Record<MinerKind, (of: MiningOfType) => string> = {
   [MinerKind.DROPS]: () => t.badge_mining_drops(),
   [MinerKind.POINTS]: () => t.badge_mining_points(),
   ...PLATFORM_MINER_TEXTS,
 };
 
-export const MINING_BADGE_HINTS: Record<MinerKind, () => string> = {
+export const MINING_BADGE_HINTS: Record<MinerKind, (of: MiningOfType) => string> = {
   [MinerKind.DROPS]: () => t.badge_hint_mining_drops(),
   [MinerKind.POINTS]: () => t.badge_hint_mining_points(),
   ...PLATFORM_MINER_HINTS,
 };
 
 // ! A group of kinds on one badge is the account's campaign sides together.
-export const miningBadgeText = (kinds: readonly MinerKind[]): string =>
-  kinds.length === 1 ? MINING_BADGE_TEXTS[kinds[0]]() : PLATFORM_CAMPAIGN_MINERS_TEXT();
+export const miningBadgeText = (
+  kinds: readonly MinerKind[],
+  settings: AccountSettingsType,
+): string =>
+  kinds.length === 1 ? MINING_BADGE_TEXTS[kinds[0]]({ settings }) : PLATFORM_CAMPAIGN_MINERS_TEXT();
 
 export type MiningTypeFilterViewType = {
   value: MiningTypeFilterType;

@@ -99,7 +99,7 @@
 {/snippet}
 
 {#snippet minerBadge()}
-  {#if miner}<MiningBadge kind={miner} />{/if}
+  {#if miner}<MiningBadge of={{ ...event.context, miner }} />{/if}
 {/snippet}
 
 {#if wide}

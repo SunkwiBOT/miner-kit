@@ -31,10 +31,10 @@
 </script>
 
 {#each miners as kinds, index (kinds.join())}<Badge
-    text={miningBadgeText(kinds)}
+    text={miningBadgeText(kinds, account.settings)}
     meaning={MINER_MEANINGS[kinds[0]]}
     icon={MINER_ICONS[kinds[0]]}
-    hint={kinds.map((kind) => MINING_BADGE_HINTS[kind]())}
+    hint={kinds.map((kind) => MINING_BADGE_HINTS[kind]({ settings: account.settings }))}
     iconOnly={index >= miners.length - (iconOnly?.farmed ?? 0)}
   />{/each}
 {#if miners.length === 0 || current === AccountState.ERROR || current === AccountState.WARNING}

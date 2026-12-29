@@ -38,7 +38,7 @@
 
 {#snippet points(reason: PointsReason | null)}
   <span class="flex flex-wrap gap-1.5">
-    <MiningBadge kind={MinerKind.POINTS} />{#if reason}<PointsReasonBadge {reason} />{/if}
+    <MiningBadge of={{ miner: MinerKind.POINTS }} />{#if reason}<PointsReasonBadge {reason} />{/if}
   </span>
 {/snippet}
 

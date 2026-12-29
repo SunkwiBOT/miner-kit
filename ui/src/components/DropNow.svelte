@@ -76,7 +76,7 @@
     <LinkPair>
       <LinkTwin target={{ open: openSheet }} live={false}>{@render art()}</LinkTwin>
       <div class="flex min-w-0 flex-col gap-1.5">
-        <span class="flex"><MiningBadge kind={slot.miner} /></span>
+        <span class="flex"><MiningBadge of={slot} /></span>
         <span class="flex min-w-0 flex-col">
           <TextLink text={known.name} target={{ open: openSheet }} size={LinkSize.MD} />
           <!-- ! The campaign's own name just took the heading: its game shows once, here. -->
@@ -101,7 +101,7 @@
   {:else}
     <span class="shrink-0">{@render art()}</span>
     <div class="flex min-w-0 flex-col gap-1.5">
-      <span class="flex"><MiningBadge kind={slot.miner} /></span>
+      <span class="flex"><MiningBadge of={slot} /></span>
       <span class="flex min-w-0 flex-col">
         <CategoryName
           name={progress.category}
