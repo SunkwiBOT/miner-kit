@@ -1,0 +1,63 @@
+/* ! Every size of a sortable row's ↑ ⠿ ↓ controls and of the room around them. A list picks its own
+   with `data-row-density` (`RowDensity`), on each row: the copy a drag lifts leaves the list and
+   keeps it. A finger gets the regular ones or larger in any list, a touch screen beside a mouse too. */
+:root {
+  --reorder-width: 28px;
+  --reorder-arrow: 28px;
+  --reorder-arrow-icon: 16px;
+  --reorder-grip: 28px;
+  --reorder-grip-icon: 18px;
+  --reorder-ring: 3px;
+  --reorder-ring-offset: 2px;
+  /* ! The number mode's field, in the grip's place. */
+  --reorder-number: 28px;
+  --reorder-row-pad: 10px;
+  --reorder-row-edge: 12px;
+  --reorder-row-gap: 12px;
+  /* ! Where the picture behind a row is gone, before the row's buttons. */
+  --row-art-end: 80%;
+}
+
+@media (width < 40rem) {
+  :root {
+    --reorder-row-gap: 8px;
+    --row-art-end: 65%;
+  }
+}
+
+/* ! The focus ring stays inside an arrow there: the row's edge is close and would cut it. */
+:is([data-row-density="COMPACT"], [data-row-density="TIGHT"]) {
+  --reorder-ring: 2px;
+  --reorder-ring-offset: -2px;
+}
+
+[data-row-density="COMPACT"] {
+  --reorder-width: 24px;
+  --reorder-arrow: 20px;
+  --reorder-arrow-icon: 15px;
+  --reorder-grip: 18px;
+  --reorder-grip-icon: 16px;
+  --reorder-number: 24px;
+  --reorder-row-pad: 8px;
+}
+
+[data-row-density="TIGHT"] {
+  --reorder-width: 24px;
+  --reorder-arrow: 16px;
+  --reorder-arrow-icon: 13px;
+  --reorder-grip: 15px;
+  --reorder-grip-icon: 14px;
+  --reorder-number: 24px;
+  --reorder-row-pad: 6px;
+}
+
+@media (any-pointer: coarse) {
+  :is([data-row-density="COMPACT"], [data-row-density="TIGHT"]) {
+    --reorder-width: 32px;
+    --reorder-arrow: 32px;
+    --reorder-arrow-icon: 16px;
+    --reorder-grip: 28px;
+    --reorder-grip-icon: 18px;
+    --reorder-number: 28px;
+  }
+}

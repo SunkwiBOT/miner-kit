@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ROW_ART_CLASSES } from "./ui.constants";
   import { ART_TILES, type TiledArtKind } from "./picture.constants";
 
   type TiledArtPropsType = {
@@ -8,6 +9,10 @@
   };
 
   let { url, kind, grey }: TiledArtPropsType = $props();
+
+  // ! An `<svg>` keeps its own size where a box would stretch between its insets.
+  const ART_SIZE_CLASSES =
+    "h-[calc(100%+2*var(--reorder-row-pad))] w-[calc(100%+var(--reorder-row-gap)+var(--reorder-row-edge))]";
 
   const uid = $props.id();
   const pattern = `tiles-${uid}`;
@@ -22,10 +27,7 @@
 </script>
 
 <svg
-  class={[
-    "pointer-events-none absolute inset-0 -z-10 size-full opacity-20 [mask-image:linear-gradient(to_right,black,transparent_80%)] dark:opacity-30",
-    grey && "grayscale",
-  ]}
+  class={[ROW_ART_CLASSES, ART_SIZE_CLASSES, grey && "grayscale"]}
   aria-hidden="true"
   data-picture-layer
 >

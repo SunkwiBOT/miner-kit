@@ -19,6 +19,9 @@
 
   let { sortable, index, id, upLabel, downLabel, class: className }: GripArrowsPropsType = $props();
 
+  const ARROW_CLASSES =
+    "h-(--reorder-arrow) w-(--reorder-width) focus-visible:outline-offset-(--reorder-ring-offset) [&_svg:not([class*='size-'])]:size-(--reorder-arrow-icon)";
+
   let box = $state<HTMLSpanElement>();
   let stepped: -1 | 1 | null = null;
 
@@ -60,6 +63,7 @@
     disabled={sortable.upDisabled(index)}
     variant={ButtonVariant.GHOST}
     size={ButtonSize.SM}
+    class={ARROW_CLASSES}
     onclick={() => step(-1)}
   />
   <SortableGrip {sortable} {id} {index} />
@@ -70,6 +74,7 @@
     disabled={sortable.downDisabled(index)}
     variant={ButtonVariant.GHOST}
     size={ButtonSize.SM}
+    class={ARROW_CLASSES}
     onclick={() => step(1)}
   />
 </span>

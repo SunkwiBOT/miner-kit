@@ -17,8 +17,10 @@ tip is the tip's trigger, its `data-slot` taken: `data-meaning` marks it either 
   background-image: linear-gradient(var(--badge-tint, transparent), var(--badge-tint, transparent));
 }
 
-/* ! Over a picture, a button lies on an opaque ground too (`button-variants.ts`). */
-:is([data-over-picture], [data-picture-ground]:has(> [data-picture-layer])) {
+/* ! Under a row's name (« Virtual strategies » in the channels' list), where the picture is at its
+   strongest, an outlined button keeps an opaque ground: its text would not read on a light picture.
+   Icons alone read there without one, as do the buttons on the right. */
+[data-picture-ground]:has(> [data-picture-layer]) > [data-row-content] {
   --button-ground: var(--card);
 }
 

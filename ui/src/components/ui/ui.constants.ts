@@ -138,14 +138,19 @@ export const WINDOW_LIST_CLASSES = "max-h-[min(var(--window-list-height,20rem),3
 export const ROW_SURFACE_CLASSES =
   "relative isolate rounded-[inherit] before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:transition-colors";
 
+// ! A picture behind a sortable row's content, over its hover tint: it starts where the arrows end,
+// comes in under the row's own picture (48 px at most), is whole beside it, then fades to the
+// right, where the row's figures and buttons are.
+export const ROW_ART_CLASSES =
+  "pointer-events-none absolute -inset-y-(--reorder-row-pad) -right-(--reorder-row-edge) -left-(--reorder-row-gap) -z-20 opacity-20 [mask-image:linear-gradient(to_right,transparent,black_calc(var(--reorder-row-gap)+48px),transparent_var(--row-art-end))] dark:opacity-30";
+
 export const ROW_HOVER_CLASSES = "hover:before:bg-accent";
 
 // ! The hover of a row of links: only a row holding its link lights up.
 export const ROW_LINK_HOVER_CLASSES = "[&:has(a[href])]:hover:before:bg-accent";
 
 // ! A toggle button that is on (a pinned campaign's pin): coloured on a tint, never struck through.
-export const PRESSED_CLASSES =
-  "bg-[color-mix(in_oklab,var(--primary)_15%,var(--button-ground,transparent))] text-link hover:bg-[color-mix(in_oklab,var(--primary)_25%,var(--button-ground,transparent))] hover:text-link";
+export const PRESSED_CLASSES = "bg-primary/15 text-link hover:bg-primary/25 hover:text-link";
 
 // ! How far a scroll box's content fades out at an edge where more of it hides.
 export const EDGE_FADE_PX = 24;

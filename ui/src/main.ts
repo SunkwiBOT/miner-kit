@@ -8,6 +8,7 @@ import "./motion.css";
 import "./links.css";
 import "./parts.css";
 import "./values.css";
+import "./components/ui/reorder.css";
 
 import App from "./components/layout/App.svelte";
 import LockWarningToast from "./components/layout/LockWarningToast.svelte";

@@ -26,12 +26,16 @@
   import SortableNumbers from "./SortableNumbers.svelte";
   import { Sortable } from "./sortable.svelte";
   import { RAISED_CLASSES, ROW_SURFACE_CLASSES } from "./ui.constants";
-  import { ListSize } from "./virtual-list.constants";
+  import { ListSize, RowDensity } from "./virtual-list.constants";
   import { number } from "../../lib/format.utils";
   import { IconName } from "../../lib/icons.constants";
 
-  // ! A row before it is measured: its grip between its two arrows.
-  const ROW_ESTIMATE_PX = 84;
+  // ! A row before it is measured.
+  const ROW_ESTIMATE_PX: Record<RowDensity, number> = {
+    [RowDensity.REGULAR]: 84,
+    [RowDensity.COMPACT]: 80,
+    [RowDensity.TIGHT]: 60,
+  };
 
   type SortableListPropsType = {
     items: T[];
@@ -39,7 +43,10 @@
     name: (item: T) => string;
     onreorder: (items: T[], moved: T) => void;
     row: Snippet<[T, number]>;
+    // ! The row's own surface, edge to edge.
     background?: Snippet<[T]>;
+    // ! A picture behind the row's content only (`ROW_ART_CLASSES`): it comes in after the arrows.
+    art?: Snippet<[T]>;
     lead?: Snippet<[T]>;
     // ! What a row is, as an icon on its tile, `muted` with a row that takes nothing: beside its
     // grip, or above its arrows on a phone, where its text needs the width.
@@ -67,6 +74,7 @@
     // ! `ListSize.WHOLE` for the only module of its page, with nothing below it, or inside a window,
     // whose content scrolls as one.
     size?: ListSize;
+    density?: RowDensity;
     // ! Each row shows its place in the list, where the place itself matters (a limit counted in the
     // list's order); the number mode's own places stand in for it while it is on.
     ranked?: boolean;
@@ -82,6 +90,7 @@
     onreorder,
     row,
     background,
+    art,
     lead,
     icon,
     header,
@@ -94,6 +103,7 @@
     aside,
     note,
     size = ListSize.BOX,
+    density = RowDensity.REGULAR,
     ranked = false,
     actionsInLine = false,
     filter = null,
@@ -115,7 +125,7 @@
     key: (row) => sortable.keyAt(row),
     find: (wanted) => sortable.lines.indexOf(wanted),
     size: () => size,
-    estimate: () => ROW_ESTIMATE_PX,
+    estimate: () => ROW_ESTIMATE_PX[density],
     gap: () => 0,
   });
 
@@ -170,11 +180,11 @@
               sortable.rowClass(entry),
             )}
             role="listitem"
+            data-row-density={density}
             aria-label={name(item)}
             aria-posinset={placed ? place + 1 : undefined}
             aria-setsize={placed ? (filter ? filter.total : sortable.count()) : undefined}
             data-spotlight-item
-            data-picture-ground={background ? "" : undefined}
           >
             {#if background}{@render background(item)}{/if}
             {#if note?.holds(item, place)}
@@ -189,7 +199,7 @@
           hover tint sits on this layer, above the row's banner, half see-through so the banner shows. -->
               <div
                 class={cn(
-                  "flex min-h-13 items-center gap-3 px-3 py-2.5 max-sm:gap-2",
+                  "flex min-h-13 items-center gap-(--reorder-row-gap) px-(--reorder-row-edge) py-(--reorder-row-pad)",
                   ROW_SURFACE_CLASSES,
                   "hover:before:bg-accent/50",
                 )}
@@ -221,18 +231,22 @@
                     </span>
                   {/if}
                   {#if !placed || pinned(item)}
-                    <span class="w-7 shrink-0" aria-hidden="true"></span>
+                    <span class="w-(--reorder-width) shrink-0" aria-hidden="true"></span>
                   {:else if filter}
                     <Tip text={filter.reason}>
                       {#snippet children(props)}
                         <span
                           {...props}
-                          class="relative z-10 inline-flex size-7 shrink-0 cursor-help items-center justify-center text-muted-foreground opacity-50"
+                          class="relative z-10 inline-flex h-(--reorder-grip) w-(--reorder-width) shrink-0 cursor-help items-center justify-center text-muted-foreground opacity-50"
                           role="img"
                           aria-label={filter.reason}
                           data-grip-locked
                         >
-                          <Icon name={IconName.GRIP} size={18} class="[stroke-width:3.25]" />
+                          <Icon
+                            name={IconName.GRIP}
+                            size={18}
+                            class="size-(--reorder-grip-icon) [stroke-width:3.25]"
+                          />
                         </span>
                       {/snippet}
                     </Tip>
@@ -240,13 +254,20 @@
                     <GripArrows {sortable} {index} id={key(item)} {upLabel} {downLabel} />
                   {/if}
                 </div>
+                <!-- ! Placed only for its picture: a row that opens something is one surface up to its edges. -->
                 <div
-                  class="flex min-w-0 flex-1 items-center gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-2"
+                  class={cn(
+                    "flex min-w-0 flex-1 items-center gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-2",
+                    art && "relative self-stretch",
+                  )}
+                  data-picture-ground={art ? "" : undefined}
                 >
-                  <div class="flex min-w-0 flex-1 items-center gap-3">
+                  {#if art}{@render art(item)}{/if}
+                  <div class="flex min-w-0 flex-1 items-center gap-3" data-row-content>
                     {@render row(item, index)}
                   </div>
                   {#if actions}<div
+                      data-row-actions
                       class={[
                         RAISED_CLASSES,
                         "flex shrink-0 items-center gap-1.5 not-has-[*]:hidden max-sm:justify-end sm:data-stacked:flex-col",

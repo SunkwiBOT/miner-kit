@@ -25,7 +25,7 @@
   import { ButtonSize, ButtonType, ButtonVariant } from "../../ui/button.constants";
   import { IconName } from "../../../lib/icons.constants";
   import { PictureKind } from "../../ui/picture.constants";
-  import { ListSize } from "../../ui/virtual-list.constants";
+  import { ListSize, RowDensity } from "../../ui/virtual-list.constants";
   import BettingStopped from "./BettingStopped.svelte";
   import StreamerRow from "./StreamerRow.svelte";
   import StreamerGoals from "./StreamerGoals.svelte";
@@ -44,7 +44,7 @@
   import { coreLimits } from "../../../lib/state/limits";
   import { number } from "../../../lib/format.utils";
   import { personMarker, strong } from "../../../lib/text.utils";
-  import { PRESSED_CLASSES } from "../../ui/ui.constants";
+  import { PRESSED_CLASSES, ROW_ART_CLASSES } from "../../ui/ui.constants";
   import { STREAMER_BOX_CLASS } from "../account.constants";
 
   type StreamerListPropsType = {
@@ -173,10 +173,13 @@
       }
     }
   });
+
+  const ownSurface = (login: string): boolean => login === supportChannelOf(account);
 </script>
 
 <SortableList
   items={found}
+  density={RowDensity.TIGHT}
   filter={searching
     ? {
         placeOf: (streamer: StreamerSettingsType) => places.get(streamer.login) ?? 0,
@@ -216,10 +219,7 @@
     {/if}
   {/snippet}
   {#snippet background(s)}
-    {@const off = !s.enabled || streamerExcluded(account, s.login)}
-    {@const banner = knownBanners[s.login]}
-    {@const picture = channelOf(s.login)?.avatar_url}
-    {#if s.login === supportChannelOf(account)}
+    {#if ownSurface(s.login)}
       <!-- ! The support channel's own surface, the premium's gold to its lavender, never its tiled
            picture: the row is the premium its points earn. -->
       <span
@@ -227,17 +227,20 @@
         aria-hidden="true"
         data-support-surface
       ></span>
-    {:else if banner}
+    {/if}
+  {/snippet}
+  {#snippet art(s)}
+    {@const off = !s.enabled || streamerExcluded(account, s.login)}
+    {@const banner = knownBanners[s.login]}
+    {@const picture = channelOf(s.login)?.avatar_url}
+    {#if banner && !ownSurface(s.login)}
       <span
-        class={[
-          "absolute inset-0 -z-10 bg-cover bg-center opacity-20 [mask-image:linear-gradient(to_right,black,transparent_75%)] dark:opacity-30",
-          off && "grayscale",
-        ]}
+        class={[ROW_ART_CLASSES, "bg-cover bg-center", off && "grayscale"]}
         style:background-image="url({banner})"
         aria-hidden="true"
         data-picture-layer
       ></span>
-    {:else if picture}
+    {:else if picture && !ownSurface(s.login)}
       <TiledArt url={picture} kind={PictureKind.CHANNEL} grey={off} />
     {/if}
   {/snippet}

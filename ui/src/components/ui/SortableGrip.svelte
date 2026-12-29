@@ -23,7 +23,7 @@
 {#if sortable.numbering && sortable.active === id}
   <input
     class={cn(
-      "relative z-10 size-7 shrink-0 rounded-md border border-primary/70 bg-popover px-0 text-center text-sm tabular-nums shadow-sm ring-primary/30 outline-none focus:ring-[3px]",
+      "relative z-10 my-[calc((var(--reorder-grip)-var(--reorder-number))/2)] h-(--reorder-number) w-7 shrink-0 rounded-md border border-primary/70 bg-popover px-0 text-center text-sm tabular-nums shadow-sm ring-primary/30 outline-none focus:ring-[3px]",
       sortable.invalid === id && "border-destructive text-destructive ring-destructive/30",
       sortable.texts[id] !== undefined && sortable.invalid !== id && "border-dashed",
     )}
@@ -46,7 +46,7 @@
 {:else if sortable.numbering}
   <button
     type="button"
-    class="relative z-10 inline-flex size-7 shrink-0 items-center justify-center rounded-md border bg-popover text-xs text-foreground tabular-nums shadow-sm transition-colors hover:border-primary/60 hover:bg-accent"
+    class="relative z-10 my-[calc((var(--reorder-grip)-var(--reorder-number))/2)] h-(--reorder-number) w-7 inline-flex shrink-0 items-center justify-center rounded-md border bg-popover text-xs text-foreground tabular-nums shadow-sm transition-colors hover:border-primary/60 hover:bg-accent"
     data-sortable-chip={id}
     aria-label={t.reorder_position_change({ name, position: index + 1 })}
     onclick={() => sortable.open(id)}
@@ -56,7 +56,7 @@
   </button>
 {:else}
   <span
-    class="relative z-10 inline-flex size-7 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm bg-(--button-ground,transparent) text-link transition-[color] outline-none hover:bg-[image:linear-gradient(var(--accent),var(--accent))] hover:text-link-hover focus-visible:ring-[3px] focus-visible:ring-ring/50 active:cursor-grabbing"
+    class="relative z-10 inline-flex h-(--reorder-grip) w-(--reorder-width) shrink-0 cursor-grab touch-none items-center justify-center rounded-sm text-link transition-colors outline-none hover:bg-accent hover:text-link-hover focus-visible:ring-(length:--reorder-ring) focus-visible:ring-ring/50 active:cursor-grabbing"
     role="button"
     tabindex="0"
     data-sortable-grip={id}
@@ -66,6 +66,6 @@
     onpointerup={() => sortable.tap(id)}
     onkeydown={(event) => sortable.gripKey(event, id)}
   >
-    <Icon name={IconName.GRIP} size={18} class="[stroke-width:3.25]" />
+    <Icon name={IconName.GRIP} size={18} class="size-(--reorder-grip-icon) [stroke-width:3.25]" />
   </span>
 {/if}

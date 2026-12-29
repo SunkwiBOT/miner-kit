@@ -7,6 +7,13 @@ export enum ListSize {
   WHOLE = "WHOLE",
 }
 
+// ! How much room a sortable list gives its rows (`reorder.css`).
+export enum RowDensity {
+  REGULAR = "REGULAR",
+  COMPACT = "COMPACT",
+  TIGHT = "TIGHT",
+}
+
 export const LIST_BOX_ROWS = 15;
 
 // ! How far past the view rows are still drawn, so a quick scroll never shows an empty gap.

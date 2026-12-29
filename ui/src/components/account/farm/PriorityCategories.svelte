@@ -41,6 +41,7 @@
   import Icon from "../../ui/Icon.svelte";
   import IconButton from "../../ui/IconButton.svelte";
   import SortableList from "../../ui/SortableList.svelte";
+  import { RowDensity } from "../../ui/virtual-list.constants";
   import TiledArt from "../../ui/TiledArt.svelte";
   import Tip from "../../ui/Tip.svelte";
   import { ButtonSize, ButtonVariant } from "../../ui/button.constants";
@@ -88,6 +89,7 @@
 <div class="flex flex-col gap-2" data-priority-categories>
   <SortableList
     items={farm.priority_categories}
+    density={RowDensity.COMPACT}
     key={categoryEntryKey}
     name={(entry) => entry.name}
     empty={t.drops_priority_empty()}
@@ -95,12 +97,12 @@
     downLabel={t.common_down()}
     onreorder={(rows, moved) => movePriorityCategory(account, rows, moved)}
   >
-    {#snippet background(entry)}
-      {@const art = boxArt(
+    {#snippet art(entry)}
+      {@const url = boxArt(
         catalogueCategory(entry.name)?.box_art_url ?? entry.box_art_url,
         BoxArtSize.ROW,
       )}
-      {#if art}<TiledArt url={art} kind={PictureKind.GAME} grey={false} />{/if}
+      {#if url}<TiledArt {url} kind={PictureKind.GAME} grey={false} />{/if}
     {/snippet}
     {#snippet row(entry)}
       {@const known = catalogueCategory(entry.name)}
