@@ -65,7 +65,7 @@ const formatSince = (since: string, now: number): string =>
     : formatShortDateTime(since);
 
 // ! What it changes for the account, and what goes on meanwhile.
-const readEffects = (account: ProblemAccountType, read: AccountRead): string[] => {
+const readEffects = (account: ProblemAccountType, read: AccountRead, now: number): string[] => {
   const watching = account.slots.length > 0;
 
   switch (read) {
@@ -76,9 +76,14 @@ const readEffects = (account: ProblemAccountType, read: AccountRead): string[] =
     case AccountRead.INVENTORY:
       return [
         ...(watching ? [t.account_problem_still_watching()] : []),
-        account.inventory_read_at
-          ? t.account_problem_inventory_effect()
-          : t.account_problem_inventory_unread(),
+        ...(account.inventory_read_at
+          ? [
+              t.account_problem_inventory_effect(),
+              t.account_problem_inventory_last_read({
+                readAt: strong(formatSince(account.inventory_read_at, now)),
+              }),
+            ]
+          : [t.account_problem_inventory_unread()]),
       ];
     case AccountRead.CHANNELS:
       return [
@@ -143,7 +148,7 @@ export const accountProblemView = (
       title: READ_TITLES[failing.read](),
       text: [
         why.cause(formatSince(failing.since, now)),
-        ...readEffects(account, failing.read),
+        ...readEffects(account, failing.read, now),
         retryText(failing),
         why.ending(),
       ].join(" "),
