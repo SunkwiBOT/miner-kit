@@ -1,8 +1,11 @@
 <script lang="ts">
   import { liveCount, number } from "../../lib/format.utils";
   import { t } from "../../lib/i18n/i18n.svelte";
+  import { cn } from "$lib/utils";
+  import { strong } from "../../lib/text.utils";
   import Icon from "./Icon.svelte";
   import RichText from "./RichText.svelte";
+  import Tip from "./Tip.svelte";
   import { IconName } from "../../lib/icons.constants";
 
   type ViewerCountPropsType = { count: number; last?: boolean };
@@ -17,11 +20,15 @@
 </script>
 
 {#snippet chip()}
-  <span class={CHIP_CLASSES} data-viewer-count>
-    <Icon name={IconName.VIEWERS} size={14} />
-    <span aria-hidden="true"><RichText text={live.text} /></span>
-    <span class="sr-only">{t.common_viewers({ count, formattedCount: number(count) })}</span>
-  </span>
+  <Tip text={t.common_viewers({ count, formattedCount: strong(number(count)) })} tap={true}>
+    {#snippet children(props)}
+      <span {...props} class={cn(CHIP_CLASSES, "cursor-help")} data-viewer-count>
+        <Icon name={IconName.VIEWERS} size={14} />
+        <span aria-hidden="true"><RichText text={live.text} /></span>
+        <span class="sr-only">{t.common_viewers({ count, formattedCount: number(count) })}</span>
+      </span>
+    {/snippet}
+  </Tip>
 {/snippet}
 
 <!-- ! The room of the longest count is kept outside the chip, whose ground over a picture hugs the

@@ -2,6 +2,11 @@
   import type { Snippet } from "svelte";
 
   import { number } from "../../lib/format.utils";
+  import { namedPoints } from "../../lib/points/points.utils";
+  import { t } from "../../lib/i18n/i18n.svelte";
+  import { strong } from "../../lib/text.utils";
+  import { APP_TITLE } from "../../platform/platform.constants";
+  import FigureTip from "./FigureTip.svelte";
   import Part from "./Part.svelte";
   import Parts from "./Parts.svelte";
   import PointsAmount from "./PointsAmount.svelte";
@@ -27,12 +32,16 @@
 </script>
 
 <span data-slot="points-balance" class={["flex shrink-0 flex-col gap-0.5", ALIGN_CLASSES[align]]}>
-  <PointsAmount text={number(balance)} {login} named />
+  <FigureTip text={t.points_balance({ points: namedPoints(balance, login) })}>
+    <PointsAmount text={number(balance)} {login} named />
+  </FigureTip>
   {#if earned > 0 || extra}
     <Parts class="text-xs text-muted-foreground tabular-nums">
       {#if earned > 0}<Part class="items-center">
           <span class="text-success-foreground">
-            <PointsAmount text={`+${number(earned)}`} {login} />
+            <FigureTip text={t.points_earned_hint({ appName: strong(APP_TITLE) })}>
+              <PointsAmount text={`+${number(earned)}`} {login} />
+            </FigureTip>
           </span>
         </Part>{/if}
       {#if extra}<Part>{@render extra()}</Part>{/if}

@@ -19,6 +19,9 @@
     children: Snippet<[Record<string, unknown>]>;
     // ! An information tip that only gives back what its trigger's box cuts (an ellipsis, a clamp).
     whenCut?: boolean;
+    // ! A trigger that does nothing when pressed (a figure, an icon): a tap opens the tip, and the
+    // next one, anywhere, closes it.
+    tap?: boolean;
     // ! True while the trigger's own popover is open: the tip, opened late by its delay, would
     // sit over that popover and take the first Escape meant for it.
     suppressed?: boolean;
@@ -31,6 +34,7 @@
     categories = [],
     children,
     whenCut = false,
+    tap = false,
     suppressed = false,
   }: TipPropsType = $props();
 
@@ -44,6 +48,7 @@
   let over = false;
   let pressed = false;
   let touched = false;
+  let tapped = false;
   let focused = false;
   let revealing = false;
   let wanted = false;
@@ -121,11 +126,19 @@
     },
     onpointerdown: (event: PointerEvent): void => {
       touched = event.pointerType === "touch";
+      tapped = open;
       pressed = true;
       document.addEventListener("pointerup", release, { once: true });
       close();
     },
-    onclick: close,
+    onclick: (): void => {
+      close();
+
+      if (tap && touched && !tapped) {
+        void show();
+        document.addEventListener("pointerdown", close, { once: true });
+      }
+    },
     onfocus: (event: FocusEvent): void => {
       if (
         !pressed &&
