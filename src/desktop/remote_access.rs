@@ -1,8 +1,9 @@
 // ! Remote access: the desktop app embeds the same web server the Docker
 // image runs (the app's `RemoteApp`), started only when the user turns this
 // on and sets its password. Cloudflare Quick Tunnel and Tailscale are never installed by
-// the app: `cloudflared` or `tailscale` must already be on `PATH`, and
-// Tailscale's own configuration (`tailscale serve`, ACLs) is left alone.
+// the app: `cloudflared` or `tailscale` must already be on `PATH` or, on
+// macOS, where they are usually installed (`macos_places`), and Tailscale's
+// own configuration (`tailscale serve`, ACLs) is left alone.
 // Neither tool runs before the user starts remote access: the panel only
 // looks them up (`locate`).
 
@@ -52,15 +53,19 @@ struct Tool {
     // Windows binary with (what Tailscale's own updater checks too).
     #[cfg(windows)]
     publisher: &'static str,
+    // ! Its command inside its macOS app, for a version that installs no other.
+    macos_app: Option<&'static str>,
 }
 
 const CLOUDFLARED: Tool = Tool {
     name: "cloudflared",
+    macos_app: None,
     #[cfg(windows)]
     publisher: "Cloudflare, Inc.",
 };
 const TAILSCALE: Tool = Tool {
     name: "tailscale",
+    macos_app: Some("Applications/Tailscale.app/Contents/MacOS/Tailscale"),
     #[cfg(windows)]
     publisher: "Tailscale Inc.",
 };
@@ -76,16 +81,38 @@ const QUICK_TUNNEL_TRUSTED_HOPS: usize = 1;
 // session on it, not the open SSE/WebSocket streams themselves.
 const SERVER_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(2);
 
+// ! Homebrew on Apple silicon, Homebrew on Intel (and Tailscale's own
+// launcher), MacPorts.
+const MACOS_FOLDERS: [&str; 3] = ["opt/homebrew/bin", "usr/local/bin", "opt/local/bin"];
+
 // ! Resolved here rather than by `Command::new(name)`: on Windows that
 // searches the app's own folder first, so a `cloudflared.exe` dropped beside
 // the portable exe in Downloads would run. Only absolute `PATH` entries
 // count, on Windows never the app's folder and only a binary its vendor
 // signed. (A Linux package installs the app in `/usr/bin`, beside the tools.)
 fn locate(tool: &Tool) -> Option<PathBuf> {
-    locate_in(tool, &std::env::var_os("PATH")?)
+    let usual = if cfg!(target_os = "macos") {
+        macos_places(tool, Path::new("/"))
+    } else {
+        Vec::new()
+    };
+
+    locate_in(tool, &std::env::var_os("PATH").unwrap_or_default(), usual)
 }
 
-fn locate_in(tool: &Tool, path: &std::ffi::OsStr) -> Option<PathBuf> {
+// ! The Finder, the Dock and the login items start an app with launchd's own
+// `PATH`, which names none of these folders. Asking the user's shell for its
+// `PATH` would run their files, and could hang on them.
+fn macos_places(tool: &Tool, root: &Path) -> Vec<PathBuf> {
+    MACOS_FOLDERS
+        .iter()
+        .map(|folder| root.join(folder).join(tool.name))
+        .chain(tool.macos_app.map(|command| root.join(command)))
+        .collect()
+}
+
+// ! `usual`: the files to try once no folder of `path` holds the tool.
+fn locate_in(tool: &Tool, path: &std::ffi::OsStr, usual: Vec<PathBuf>) -> Option<PathBuf> {
     let file = format!("{}{}", tool.name, std::env::consts::EXE_SUFFIX);
     #[cfg(windows)]
     let app_dir = std::env::current_exe()
@@ -97,6 +124,7 @@ fn locate_in(tool: &Tool, path: &std::ffi::OsStr) -> Option<PathBuf> {
         .filter(|dir| dir.is_absolute())
         .filter(|dir| app_dir.is_none() || dir.canonicalize().ok() != app_dir)
         .map(|dir| dir.join(&file))
+        .chain(usual)
         .find(|path| runnable(path))?;
 
     #[cfg(windows)]
@@ -153,6 +181,19 @@ fn die_with_parent(command: &mut Command) {
 
 #[cfg(not(target_os = "linux"))]
 fn die_with_parent(_command: &mut Command) {}
+
+// ! The command inside Tailscale's macOS app, which its launchers run too,
+// opens the app's window instead of answering unless this variable is set.
+fn tailscale_status(program: &Path) -> Command {
+    let mut command = Command::new(program);
+
+    command
+        .args(["status", "--json"])
+        .env("TAILSCALE_BE_CLI", "1")
+        .stdin(Stdio::null());
+
+    command
+}
 
 #[cfg(windows)]
 mod authenticode {
@@ -567,9 +608,7 @@ impl<A: RemoteApp> RemoteAccessController<A> {
         password: String,
     ) -> Result<Started<A::Server>, RemoteAccessProblem> {
         let program = locate(&TAILSCALE).ok_or(RemoteAccessProblem::TailscaleUnavailable)?;
-        let output = Command::new(program)
-            .args(["status", "--json"])
-            .stdin(Stdio::null())
+        let output = tailscale_status(&program)
             .output()
             .await
             .ok()
