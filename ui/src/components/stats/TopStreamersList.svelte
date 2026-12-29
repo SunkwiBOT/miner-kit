@@ -32,7 +32,7 @@
           avatar={channel?.avatar_url}
         />
         <span class="flex shrink-0 items-center gap-1.5">
-          <PointsAmount text={number(row.points)} login={row.login} />
+          <PointsAmount text={number(row.points)} login={row.login} named />
           <IconButton
             icon={IconName.CHART}
             label={t.stats_curve_open({ streamer: channel?.display_name ?? row.login })}

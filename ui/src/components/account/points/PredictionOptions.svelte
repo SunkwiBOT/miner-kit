@@ -20,6 +20,7 @@
   import { t } from "../../../lib/i18n/i18n.svelte";
   import { boundNumberInput } from "../../../lib/input.utils";
   import { points } from "../../../lib/format.utils";
+  import { namedPoints } from "../../../lib/points/points.utils";
   import { coreLimits } from "../../../lib/state/limits";
   import { strong } from "../../../lib/text.utils";
   import { Input } from "$lib/components/ui/input";
@@ -493,7 +494,7 @@
             label={t.streamer_loss_limit_value()}
             hint={limited && lost !== undefined && !stopped
               ? t.bet_loss_so_far({
-                  lost: points(lost, login),
+                  lost: namedPoints(lost, login),
                   limit: points(lossLimit, login),
                 })
               : undefined}

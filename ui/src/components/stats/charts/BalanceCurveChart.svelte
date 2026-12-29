@@ -3,7 +3,8 @@
   import { eventText } from "../../../lib/events/event-text.utils";
   import { number } from "../../../lib/format.utils";
   import { t } from "../../../lib/i18n/i18n.svelte";
-  import { pointsText, strong, type SentenceType } from "../../../lib/text.utils";
+  import { namedPoints } from "../../../lib/points/points.utils";
+  import { strong, type SentenceType } from "../../../lib/text.utils";
   import { DAY_MS, MINUTE_MS } from "../../../lib/time/time.constants";
   import { formatClock, formatDayMonth, formatShortDateTime } from "../../../lib/time/time.utils";
   import { curveMarker } from "../curve-markers";
@@ -532,7 +533,7 @@
         <p>
           <RichText
             text={t.stats_curve_tooltip_balance({
-              points: pointsText(number(target.balance), target.entries[0]?.event.context.channel),
+              points: namedPoints(target.balance, target.entries[0]?.event.context.channel),
             })}
           />
         </p>

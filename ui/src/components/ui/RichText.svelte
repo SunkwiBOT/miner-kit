@@ -203,6 +203,8 @@ opening on it in its `head`, on the same line. -->
     />{:else if part.kind === RichTextPartKind.POINTS}<PointsAmount
       text={part.text}
       login={part.login || undefined}
+      named={part.name !== undefined}
+      {plain}
     />{:else if part.kind === RichTextPartKind.STRONG}<Value
       text={shownName(part.text)}
     />{:else if part.kind === RichTextPartKind.NAME}<span translate="no">

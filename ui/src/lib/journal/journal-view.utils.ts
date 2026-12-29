@@ -4,7 +4,8 @@ import type { JournalPredictionType } from "../bindings/JournalPredictionType";
 import type { MinerEventType } from "../bindings/MinerEventType";
 import { historyView, type HistoryViewType } from "../events/detail.utils";
 import { EVENT_KIND_LABELS } from "../events/labels.utils";
-import { formatPercent, percent, points } from "../format.utils";
+import { formatPercent, percent } from "../format.utils";
+import { pointsAmount } from "../points/points.utils";
 import { t } from "../i18n/i18n.svelte";
 import { plainSentence, strong, type SentenceType } from "../text.utils";
 
@@ -19,10 +20,7 @@ const predictionDetail = (
     t.journal_prediction_side({
       side: strong(outcome.title),
       share: strong(formatPercent(percent(outcome.points, total))),
-      points: t.ev_points_amount({
-        count: outcome.points,
-        points: points(outcome.points, login),
-      }),
+      points: pointsAmount(outcome.points, login),
     });
   const winners = prediction.outcomes.filter((outcome) => outcome.winner);
   const others = prediction.outcomes.filter((outcome) => !outcome.winner);

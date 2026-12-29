@@ -35,7 +35,7 @@
           />
           <span class="truncate">{channel?.display_name ?? row.login}</span>
         </span>
-        <PointsAmount text={number(row.points)} login={row.login} />
+        <PointsAmount text={number(row.points)} login={row.login} named plain />
       </li>
     {/each}
     {#if othersCount > 0}

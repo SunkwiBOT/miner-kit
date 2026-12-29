@@ -2,9 +2,10 @@ import type { Component } from "svelte";
 
 import type { CountedType, FreeReason } from "../accounts/places.utils";
 import type { AccountSnapshotType } from "../bindings/AccountSnapshotType";
+import { pointsLook } from "../../platform/points-look.svelte";
 import { number, points } from "../format.utils";
 import { t } from "../i18n/i18n.svelte";
-import { strong } from "../text.utils";
+import { pointsText, strong } from "../text.utils";
 
 // ! How much more a subscribed channel gives per minute, from the lowest tier to the highest:
 // the same value twice for a platform with one rate.
@@ -18,6 +19,16 @@ export const subscriberPriorityHint = ({ min, max }: SubPointsMultipliersType): 
         maxMultiplier: strong(number(max)),
       });
 
+// ! An amount with the name the channel gave its points, where the words around it have none.
+export const namedPoints = (amount: number, login?: string): string =>
+  pointsText(number(amount), login, login && pointsLook(login)?.name);
+
+// ! An amount and what it counts: the name the channel gave its points, else the platform's words.
+export const pointsAmount = (count: number, login: string | undefined): string =>
+  login && pointsLook(login)?.name
+    ? namedPoints(count, login)
+    : t.ev_points_amount({ count, points: points(count, login) });
+
 // ! A channel whose bets stopped at its loss limit: what they lost, the limit, and where a new
 // count starts from.
 export const bettingStoppedText = (
@@ -26,7 +37,7 @@ export const bettingStoppedText = (
   limit: number,
 ): string =>
   t.betting_stopped_notice({
-    lost: points(lost, login),
+    lost: namedPoints(lost, login),
     limit: points(limit, login),
     start: points(0, login),
   });

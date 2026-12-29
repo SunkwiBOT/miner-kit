@@ -27,7 +27,7 @@
 </script>
 
 <span data-slot="points-balance" class={["flex shrink-0 flex-col gap-0.5", ALIGN_CLASSES[align]]}>
-  <PointsAmount text={number(balance)} {login} />
+  <PointsAmount text={number(balance)} {login} named />
   {#if earned > 0 || extra}
     <Parts class="text-xs text-muted-foreground tabular-nums">
       {#if earned > 0}<Part class="items-center">

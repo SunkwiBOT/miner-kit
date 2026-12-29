@@ -8,12 +8,14 @@
 
   // ! The icon of a channel's points, as tall as an inline picture: the channel's own where it chose
   // one, the platform's otherwise and while that picture does not load. The channel's own name for
-  // its points names it; without one, the words around it do.
-  type PointsIconPropsType = { login: string | undefined };
+  // its points names it, unless `named` says it is written beside; without one, the words around it do.
+  type PointsIconPropsType = { login: string | undefined; named?: boolean };
 
-  let { login }: PointsIconPropsType = $props();
+  let { login, named = false }: PointsIconPropsType = $props();
 
   const look = $derived(login ? pointsLook(login) : undefined);
+
+  const label = $derived(named ? undefined : look?.name);
 
   let broken = $state<string | null>(null);
 </script>
@@ -25,7 +27,7 @@
     data-picture-exempt={PictureExemption.BARE}
     data-points-icon="own"
     src={url}
-    alt={look.name ?? ""}
+    alt={label ?? ""}
     loading="lazy"
     draggable="false"
     onerror={() => (broken = url)}
@@ -33,8 +35,8 @@
 {:else}
   <span
     class="inline-flex shrink-0"
-    role={look?.name ? "img" : undefined}
-    aria-label={look?.name}
+    role={label ? "img" : undefined}
+    aria-label={label}
     data-points-icon="platform"
   >
     <Icon name={IconName.CHANNEL_POINTS} size={16} class={POINTS_ICON_CLASSES} />

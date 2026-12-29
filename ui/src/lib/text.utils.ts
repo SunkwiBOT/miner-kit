@@ -99,16 +99,18 @@ export const EXTENSION_MARK = "\uE004";
 const NAME_DELIMITER = "\uE005";
 
 // ! An amount of channel points: the login of the channel they are on (empty when they are no one
-// channel's), then the amount.
+// channel's), then the amount, then `POINTS_NAME` and the channel's own name for its points, where it
+// is shown too.
 const POINTS_DELIMITER = "\uE006";
 const POINTS_LOGIN_END = "\uE007";
+const POINTS_NAME = "\uE008";
 
 const EMPHASIS = "**";
 
 const RICH_TEXT_TOKENS =
   /(\*\*|\uE000\d+\uE000|\uE001\d+\uE001|\uE002[^\uE002]*\uE002|\uE003\d+\uE003|\uE004[^\uE004]*\uE004|\uE005[^\uE005]*\uE005|\uE006[^\uE006]*\uE006)/;
 
-const DELIMITERS = /[\uE000-\uE007]/g;
+const DELIMITERS = /[\uE000-\uE008]/g;
 
 const POINTS_LOGINS = /\uE006[^\uE006\uE007]*\uE007/g;
 
@@ -123,8 +125,9 @@ export const code = (value: string): string =>
 
 // ! Every amount of channel points a sentence tells: its channel's points icon, then the amount in
 // bold, on one line (`PointsAmount`).
-export const pointsText = (amount: string, login?: string): string =>
-  `${POINTS_DELIMITER}${login ?? ""}${POINTS_LOGIN_END}${escapeEmphasis(amount)}${POINTS_DELIMITER}`;
+// `name`: the one the channel gave them, in a sentence that says « channel points » nowhere.
+export const pointsText = (amount: string, login?: string, name?: string): string =>
+  `${POINTS_DELIMITER}${login ?? ""}${POINTS_LOGIN_END}${escapeEmphasis(amount)}${name ? `${POINTS_NAME}${escapeEmphasis(name)}` : ""}${POINTS_DELIMITER}`;
 
 export const nameText = (value: string): string =>
   value ? `${NAME_DELIMITER}${value.replace(DELIMITERS, "")}${NAME_DELIMITER}` : "";
@@ -138,7 +141,11 @@ export const withoutLinks = (text: string, links: TextLinkType[]): string =>
 
 // ! For attributes (`aria-label`, `title`) that cannot show markup; links, people and categories never reach them.
 export const plainText = (text: string): string =>
-  text.replace(POINTS_LOGINS, "").replaceAll(EMPHASIS, "").replace(DELIMITERS, "");
+  text
+    .replace(POINTS_LOGINS, "")
+    .replaceAll(POINTS_NAME, " ")
+    .replaceAll(EMPHASIS, "")
+    .replace(DELIMITERS, "");
 
 export enum RichTextPartKind {
   TEXT = "TEXT",
@@ -167,7 +174,7 @@ export type RichTextPartType =
   | { kind: RichTextPartKind.CATEGORY; category: TextCategoryType }
   | { kind: RichTextPartKind.TERM; term: BrandTermType }
   | { kind: RichTextPartKind.EXTENSION; text: string }
-  | { kind: RichTextPartKind.POINTS; login: string; text: string };
+  | { kind: RichTextPartKind.POINTS; login: string; text: string; name?: string };
 
 // ! Finds our brands in a run of text (`brandTerms`): what it leaves is plain or bold text.
 export type TermSplitterType = (text: string) => (string | BrandTermType)[];
@@ -237,12 +244,14 @@ export const parseRichText = (
     } else if (token.startsWith(NAME_DELIMITER)) {
       parts.push({ kind: RichTextPartKind.NAME, text: token.slice(1, -1) });
     } else if (token.startsWith(POINTS_DELIMITER)) {
-      const [login, text] = token.slice(1, -1).split(POINTS_LOGIN_END);
+      const [login, shown] = token.slice(1, -1).split(POINTS_LOGIN_END);
+      const [text, name] = shown.split(POINTS_NAME);
 
       parts.push({
         kind: RichTextPartKind.POINTS,
         login,
         text: `${takeSign(parts)}${text}`,
+        name,
       });
     } else if (token) {
       let words = "";
@@ -369,6 +378,8 @@ export const richPlainText = (
           return part.category.name;
         case RichTextPartKind.TERM:
           return part.term.text;
+        case RichTextPartKind.POINTS:
+          return part.name ? `${part.text} ${part.name}` : part.text;
         default:
           return part.text;
       }
