@@ -18,6 +18,7 @@
   } from "../../../lib/channels/channels.svelte";
   import { t } from "../../../lib/i18n/i18n.svelte";
   import { IconName } from "../../../lib/icons.constants";
+  import { matchesSearch, normalizeSearch } from "../../../lib/search/search.utils";
   import { accountPerson, personMarker } from "../../../lib/text.utils";
   import { channelUrl } from "../../../platform/links";
   import { channelVerified } from "../../../platform/search";
@@ -31,11 +32,14 @@
   import LinkTwin from "../../ui/LinkTwin.svelte";
   import Panel, { type PanelFoldType } from "../../ui/Panel.svelte";
   import RichText from "../../ui/RichText.svelte";
+  import SearchField from "../../ui/SearchField.svelte";
+  import SearchNoResult from "../../ui/SearchNoResult.svelte";
   import TextLink from "../../ui/TextLink.svelte";
   import VerifiedBadge from "../../ui/VerifiedBadge.svelte";
   import VirtualList from "../../ui/VirtualList.svelte";
   import { ButtonSize, ButtonVariant } from "../../ui/button.constants";
   import { LinkMark, LinkSize } from "../../ui/link.constants";
+  import { SEARCH_FROM } from "../../ui/menu.constants";
   import { AvatarSize } from "../../ui/picture.constants";
   import { ROW_HOVER_CLASSES, ROW_SURFACE_CLASSES } from "../../ui/ui.constants";
 
@@ -59,6 +63,15 @@
   );
 
   let removing = $state<ExcludedChannelType | null>(null);
+  let query = $state("");
+
+  const found = $derived.by(() => {
+    const needle = normalizeSearch(channels.length >= SEARCH_FROM ? query : "");
+
+    return channels.filter((channel) =>
+      [channel.login, excludedPerson(channel).name].some((name) => matchesSearch(name, needle)),
+    );
+  });
 
   $effect(() => ensureChannels(channels.map(({ login }) => login)));
 
@@ -156,8 +169,19 @@
     {#if channels.length === 0}
       <EmptyState text={t.exclusions_channels_empty()} />
     {:else}
+      {#if channels.length >= SEARCH_FROM}
+        <div class="max-w-72 pb-3">
+          <SearchField
+            bind:value={query}
+            busy={false}
+            placeholder={t.channel_points_search()}
+            aria-label={t.channel_points_search()}
+          />
+        </div>
+        <SearchNoResult shown={found.length === 0} {query} />
+      {/if}
       <VirtualList
-        items={channels}
+        items={found}
         key={(channel) => channel.id}
         estimate={EXCLUDED_ROW_ESTIMATE_PX}
         tag="ul"

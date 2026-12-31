@@ -79,7 +79,10 @@
     <SearchNoResult shown={shown.length === 0} {query} />
   {/if}
   <ul
-    class="flex max-h-[min(26rem,50dvh)] flex-col divide-y overflow-y-auto rounded-lg border"
+    class={[
+      "flex flex-col divide-y overflow-y-auto rounded-lg border",
+      searchable && "max-h-[min(26rem,50dvh)]",
+    ]}
     {@attach edgeFade}
     {@attach overscrollWhenScrollable}
     hidden={shown.length === 0}
@@ -101,7 +104,9 @@
             icon={badge.icon}
             hint={badge.hint?.(entry, ticker.now)}
           />
-          {#if entry.subsRequired > 0}<SubRequiredBadge count={entry.subsRequired} />{/if}
+          {#if entry.subsRequired > 0 && entry.state !== ProgressState.NEEDS_SUB}<SubRequiredBadge
+              count={entry.subsRequired}
+            />{/if}
           {@render tags?.(entry)}
         </span>
         {#if entry.required > 0 && !NO_BAR_STATES.has(entry.state)}

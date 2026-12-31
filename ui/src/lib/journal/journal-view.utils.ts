@@ -9,7 +9,8 @@ import { pointsAmount } from "../points/points.utils";
 import { t } from "../i18n/i18n.svelte";
 import { plainSentence, strong, type SentenceType } from "../text.utils";
 
-// ! What each side gathered, the winner told first, then why no bet went.
+// ! What each side gathered, the winner told first, then why no bet went: while the votes run, one
+// may still go.
 const predictionDetail = (
   prediction: JournalPredictionType,
   login: string | undefined,
@@ -28,10 +29,11 @@ const predictionDetail = (
   return [
     ...[
       ...(prediction.canceled ? [t.journal_prediction_canceled()] : []),
+      ...(prediction.awaiting ? [t.journal_prediction_awaiting()] : []),
       ...winners.map((outcome) => t.journal_prediction_winner({ side: side(outcome) })),
       ...others.map(side),
     ].map(plainSentence),
-    noBet,
+    ...(prediction.awaiting && !prediction.skip ? [] : [noBet]),
   ];
 };
 

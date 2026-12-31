@@ -38,6 +38,7 @@
     withMilestone,
     withoutMilestone,
   } from "../../../lib/points/milestones.utils";
+  import { realStrategyOf } from "../../../lib/points/strategies";
   import { updateAccountSettings } from "../../../lib/state/account-settings.svelte";
   import { changedWhenSaved, streamerChange } from "../../../lib/state/bulk.svelte";
   import { ChangeKind } from "../../../lib/state/state.constants";
@@ -62,8 +63,8 @@
     ontoggle: (login: string, enabled: boolean) => void;
     onedit: (login: string) => void;
     onremove: (login: string) => void;
-    // ! To the channel's virtual strategies.
-    onvirtual: (login: string) => void;
+    // ! To the strategies that bet on the channel.
+    onbets: (login: string) => void;
     reserved?: ReservedStreamerType | null;
   };
 
@@ -81,7 +82,7 @@
     ontoggle,
     onedit,
     onremove,
-    onvirtual,
+    onbets,
     reserved = null,
   }: StreamerListPropsType = $props();
 
@@ -246,7 +247,8 @@
   {/snippet}
   {#snippet row(s)}
     {@const view = streamerView(account, s.login)}
-    {@const limit = activeValue(s.predictions, "loss_limit")}
+    {@const real = realStrategyOf(account.settings.channel_points, s)}
+    {@const limit = real ? activeValue(real.predictions, "loss_limit") : null}
     <div class="flex min-w-0 flex-1 flex-col gap-1.5">
       <StreamerRow
         {account}
@@ -264,21 +266,21 @@
         onedit={(milestone) => (editing = { login: s.login, milestone })}
         onremove={(milestone) => (removing = { login: s.login, milestone })}
       />
-      {#if s.virtual_strategies.length > 0}
-        <span class="flex" data-virtual-way>
+      {#if s.strategies.length > 0}
+        <span class="flex" data-bets-way>
           <TextButton
-            label={t.virtual_title()}
-            icon={IconName.CHART}
-            count={s.virtual_strategies.length}
+            label={t.bets_title()}
+            icon={IconName.TROPHY}
+            count={s.strategies.length}
             variant={ButtonVariant.OUTLINE}
             size={ButtonSize.SM}
             type={ButtonType.BUTTON}
             disabled={false}
-            onclick={() => onvirtual(s.login)}
+            onclick={() => onbets(s.login)}
           />
         </span>
       {/if}
-      {#if view?.bet_loss?.stopped_at && s.predictions.enabled && limit !== null}
+      {#if view?.bet_loss?.stopped_at && real?.predictions.enabled}
         <BettingStopped accountId={account.id} login={s.login} lost={view.bet_loss.lost} {limit} />
       {/if}
     </div>

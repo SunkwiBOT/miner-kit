@@ -11,6 +11,7 @@
   } from "$lib/components/ui/command";
   import { Popover, PopoverContent, PopoverTrigger } from "$lib/components/ui/popover";
   import { cn } from "$lib/utils";
+  import { number } from "../../lib/format.utils";
   import { t } from "../../lib/i18n/i18n.svelte";
   import { escapeEmphasis } from "../../lib/text.utils";
   import { overlay } from "../../lib/state/overlay.svelte";
@@ -33,6 +34,7 @@
     SELECT_SUMMARY_CLASSES,
     SELECT_TRIGGER_CLASSES,
   } from "./menu.constants";
+  import { tickedFirst } from "./selection.utils";
   import { centerOption, matchOption } from "./ui.utils";
 
   type OptionType = {
@@ -45,6 +47,8 @@
     // ! What else a search finds it by, beside its label (an account's own name under its nickname).
     names?: string[];
     icon?: IconName;
+    // ! The channels it is about, at the end of its row: the first ones pictured, the others counted.
+    people?: { key: string; url: string | undefined; name: string }[];
     group?: string;
   };
 
@@ -59,6 +63,8 @@
     // ! An entity picker (channels, accounts, games, campaigns, Steam accounts) always shows its
     // search field; left unset, a fixed option set only shows it from SEARCH_FROM options.
     searchable?: boolean;
+    // ! At most that many: past it, the others are off and say why (`hint`), and no row ticks all.
+    limit?: { maximum: number; hint: string };
     onchange: (values: T[]) => void;
   };
 
@@ -71,6 +77,7 @@
     countLabel,
     align,
     searchable,
+    limit,
     onchange,
   }: MultiSelectPropsType = $props();
 
@@ -92,14 +99,21 @@
 
   const all = $derived(values.length === options.length);
 
+  const full = $derived(limit !== undefined && values.length >= limit.maximum);
+  const tooMany = $derived(limit !== undefined && options.length > limit.maximum);
+
+  const some = $derived(values.length > 0);
+
   // ! Set as the list opens: toggling options afterwards keeps the highlight in place.
   let highlighted = $state("");
 
   const highlightFirstChecked = (opening: boolean): void => {
     if (opening) {
+      ticked = new Set(values);
       highlighted = all
         ? MULTI_ALL_VALUE
-        : (options.find((option) => values.includes(option.value))?.value ?? "");
+        : (groups.flatMap((group) => group.options).find((option) => ticked.has(option.value))
+            ?.value ?? "");
     }
   };
 
@@ -123,7 +137,10 @@
       .slice(0, MULTI_PICTURES_MAX),
   );
 
-  const groups = $derived(
+  // ! As ticked when the list opened: a row never moves under the pointer.
+  let ticked = $state.raw<ReadonlySet<string>>(new Set());
+
+  const byGroup = $derived(
     options.reduce<{ heading?: string; options: OptionType[] }[]>((list, option) => {
       const last = list.at(-1);
 
@@ -135,6 +152,16 @@
 
       return list;
     }, []),
+  );
+
+  const groups = $derived(
+    tickedFirst(
+      byGroup.map((group) => ({
+        ...group,
+        options: tickedFirst(group.options, (option) => ticked.has(option.value)),
+      })),
+      (group) => group.options.some((option) => ticked.has(option.value)),
+    ),
   );
 
   const toggle = (value: T): void => {
@@ -165,10 +192,13 @@
 
 {#snippet item(option: OptionType)}
   {@const on = values.includes(option.value)}
+  {@const off = full && !on}
+  {@const description = off ? limit?.hint : option.description}
   <CommandItem
     value={option.value}
     keywords={[option.label, option.description ?? "", ...(option.names ?? [])]}
     aria-checked={on}
+    disabled={off}
     class={MULTI_ITEM_CLASSES}
     onSelect={() => toggle(option.value)}
   >
@@ -179,18 +209,28 @@
       <Icon name={option.icon} size={14} />
     {/if}
     <!-- ! Never cut: an option's name and its description wrap, its numbers bold. -->
-    {#if option.description}
+    {#if description}
       <span class="flex min-w-0 flex-col">
         <span class="min-w-0 [overflow-wrap:anywhere]">{option.label}</span>
         <!-- ! On a highlighted or checked option's fill, the grey would lose its contrast: the option's own colour. -->
         <span
           class="min-w-0 text-hint text-muted-foreground [overflow-wrap:anywhere] in-aria-checked:text-selected-foreground in-data-selected:text-accent-foreground"
         >
-          <RichText text={option.description} plain={true} />
+          <RichText text={description} plain={true} />
         </span>
       </span>
     {:else}
       <span class="min-w-0 [overflow-wrap:anywhere]">{option.label}</span>
+    {/if}
+    {#if option.people?.length}
+      <span class="ml-auto flex shrink-0 items-center gap-1.5 pl-2">
+        <AvatarStack people={option.people.slice(0, MULTI_PICTURES_MAX)} size={AvatarSize.XS} />
+        {#if option.people.length > MULTI_PICTURES_MAX}
+          <span class="text-hint tabular-nums">
+            +{number(option.people.length - MULTI_PICTURES_MAX)}
+          </span>
+        {/if}
+      </span>
     {/if}
   </CommandItem>
 {/snippet}
@@ -251,17 +291,17 @@
         aria-label={label}
       >
         <CommandEmpty>{t.select_empty()}</CommandEmpty>
-        <CommandItem
-          value={MULTI_ALL_VALUE}
-          keywords={[allLabel]}
-          aria-checked={all ? true : values.length > 0 ? "mixed" : false}
-          class={MULTI_ITEM_CLASSES}
-          onSelect={toggleAll}
-        >
-          {@render box(all, values.length > 0)}
-          <span class="min-w-0 [overflow-wrap:anywhere]">{allLabel}</span>
-        </CommandItem>
-        <CommandSeparator class="my-1" />
+        {#if !tooMany}<CommandItem
+            value={MULTI_ALL_VALUE}
+            keywords={[allLabel]}
+            aria-checked={all ? true : some ? "mixed" : false}
+            class={MULTI_ITEM_CLASSES}
+            onSelect={toggleAll}
+          >
+            {@render box(all, some)}
+            <span class="min-w-0 [overflow-wrap:anywhere]">{allLabel}</span>
+          </CommandItem>
+          <CommandSeparator class="my-1" />{/if}
         {#each groups as group, index (index)}
           {#if group.heading}
             <CommandGroup heading={group.heading} class="p-0">

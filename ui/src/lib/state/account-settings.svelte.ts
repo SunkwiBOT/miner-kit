@@ -1,8 +1,8 @@
-import type { PredictionSettingsType } from "../bindings/PredictionSettingsType";
 import { sendCommand } from "../api/client";
 import { PLATFORM_FARM_ROWS } from "../../platform/farm";
 import { followPinnedOnly, pinnedOnlyChanged } from "../accounts/farm.utils";
 import type { AccountSettingsType } from "../bindings/AccountSettingsType";
+import type { BetStrategyType } from "../bindings/BetStrategyType";
 import { CommandName } from "../bindings/CommandName";
 import type { FarmRowKind } from "../bindings/FarmRowKind";
 import type { SnapshotType } from "../bindings/SnapshotType";
@@ -37,9 +37,9 @@ const serverOwned = (settings: AccountSettingsType): ServerOwnedType => ({
 });
 
 // ! The core keeps a limit a write does not name: without one here, it is said to be removed.
-const withLimitSaid = <T extends { predictions: PredictionSettingsType }>(options: T): T => ({
-  ...options,
-  predictions: { ...options.predictions, loss_limit: options.predictions.loss_limit ?? null },
+const withLimitSaid = (strategy: BetStrategyType): BetStrategyType => ({
+  ...strategy,
+  predictions: { ...strategy.predictions, loss_limit: strategy.predictions.loss_limit ?? null },
 });
 
 const withoutServerOwned = (settings: AccountSettingsType): AccountSettingsType => {
@@ -48,8 +48,7 @@ const withoutServerOwned = (settings: AccountSettingsType): AccountSettingsType 
     ...settings,
     channel_points: {
       ...points,
-      streamers: points.streamers.map(withLimitSaid),
-      follow_sync: { ...points.follow_sync, options: withLimitSaid(points.follow_sync.options) },
+      strategies: points.strategies.map(withLimitSaid),
     },
   };
 

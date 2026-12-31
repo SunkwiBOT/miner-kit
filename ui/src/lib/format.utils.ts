@@ -7,6 +7,7 @@ import {
   NOUN_CAPITAL_LANGUAGES,
 } from "./format.constants";
 import { listFormat, numberFormat } from "./intl.utils";
+import { NAMES_SHOWN } from "../components/ui/name-list.constants";
 import { span } from "./time/span.utils";
 import { HOUR_MS, MINUTE_MS, SECOND_MS } from "./time/time.constants";
 import { type LiveTextType, personMarker, pointsText, strong } from "./text.utils";
@@ -15,6 +16,12 @@ export const number = (value: number): string => numberFormat(locale.current, {}
 
 // ! An amount of channel points in a sentence: `login`, the channel they are on when it is one.
 export const points = (amount: number, login?: string): string => pointsText(number(amount), login);
+
+// ! What a won point gives back: always two digits after the point, as the platforms write them.
+export const odds = (value: number): string =>
+  numberFormat(locale.current, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
+    value,
+  );
 
 export const liveCount = (
   count: number,
@@ -122,8 +129,14 @@ export const orderSentence = (labels: string[]): string => {
 };
 
 // ! The persons `from`…`from + count - 1` of a sentence, joined as a list ("A, B and C").
-export const peopleMarkers = (from: number, count: number): string =>
-  listAll(Array.from({ length: count }, (_, index) => personMarker(from + index)));
+export const peopleMarkers = (from: number, count: number): string => {
+  const named = Math.min(count, NAMES_SHOWN);
+
+  return listAll([
+    ...Array.from({ length: named }, (_, index) => personMarker(from + index)),
+    ...(count > named ? [strong(`+${number(count - named)}`)] : []),
+  ]);
+};
 
 export const list = (items: string[]): string =>
   listFormat(locale.current, { type: "disjunction" }).format(items);

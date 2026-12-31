@@ -96,6 +96,12 @@ export const formatShortDateTime = (value: string | number): string =>
 export const formatShortDateTimeWithSeconds = (value: string | number): string =>
   `${formatDate(value, true)} ${formatClockWithSeconds(value)}`;
 
+// ! The end of a span that began at `at`: its day too, once it is another.
+export const untilText = (at: string, until: string): string =>
+  formatDate(at, true) === formatDate(until, true)
+    ? formatClock(until)
+    : formatShortDateTime(until);
+
 export const formatWeekdayDay = (ms: number): string =>
   dateFormat(locale.current, {
     timeZone: timePreferences.zone,

@@ -21,6 +21,9 @@ import { DesktopEvent } from "../bindings/DesktopEvent";
 import type { AccountSignInType } from "../bindings/AccountSignInType";
 import type { ErrorApiMessage } from "../bindings/ErrorApiMessage";
 import type { FollowsQueryType } from "../bindings/FollowsQueryType";
+import type { BetsExportQueryType } from "../bindings/BetsExportQueryType";
+import type { StrategyHistoryQueryType } from "../bindings/StrategyHistoryQueryType";
+import type { StrategyHistoryResponseType } from "../bindings/StrategyHistoryResponseType";
 import type { HistoryPredictionsQueryType } from "../bindings/HistoryPredictionsQueryType";
 import type { HistoryPredictionsResponseType } from "../bindings/HistoryPredictionsResponseType";
 import type { HistoryQueryType } from "../bindings/HistoryQueryType";
@@ -30,6 +33,11 @@ import type { HistoryStatsResponseType } from "../bindings/HistoryStatsResponseT
 import type { HistoryCurveQueryType } from "../bindings/HistoryCurveQueryType";
 import type { HistoryCurveResponseType } from "../bindings/HistoryCurveResponseType";
 import type { AccountSettingsPatchType } from "../bindings/AccountSettingsPatchType";
+import type { AccountSettingsType } from "../bindings/AccountSettingsType";
+import type { AccountsFileOpeningType } from "../bindings/AccountsFileOpeningType";
+import type { ExportAccountsRequestType } from "../bindings/ExportAccountsRequestType";
+import type { ImportAccountsRequestType } from "../bindings/ImportAccountsRequestType";
+import type { OpenAccountsFileRequestType } from "../bindings/OpenAccountsFileRequestType";
 import type { CheckPastedTokenRequestType } from "../bindings/CheckPastedTokenRequestType";
 import type { ImportTokensFlowViewType } from "../bindings/ImportTokensFlowViewType";
 import type { ImportTokensRequestType } from "../bindings/ImportTokensRequestType";
@@ -139,6 +147,18 @@ const ROUTES = {
     route: RoutesApi.LOGIN_FLOW_IMPORT_TOKENS,
     method: HttpMethod.POST,
   },
+  [TauriCommand.EXPORT_ACCOUNTS]: {
+    route: RoutesApi.ACCOUNTS_FILE_EXPORT,
+    method: HttpMethod.POST,
+  },
+  [TauriCommand.OPEN_ACCOUNTS_FILE]: {
+    route: RoutesApi.ACCOUNTS_FILE_OPEN,
+    method: HttpMethod.POST,
+  },
+  [TauriCommand.IMPORT_ACCOUNTS]: {
+    route: RoutesApi.ACCOUNTS_FILE_IMPORT,
+    method: HttpMethod.POST,
+  },
   [TauriCommand.LOOKUP_CHANNEL]: { route: RoutesApi.CHANNEL, method: HttpMethod.GET },
   [TauriCommand.SEARCH]: { route: RoutesApi.SEARCH, method: HttpMethod.GET },
   [TauriCommand.LOOKUP_CHANNELS]: { route: RoutesApi.CHANNELS_LOOKUP, method: HttpMethod.POST },
@@ -166,6 +186,8 @@ const ROUTES = {
     route: RoutesApi.HISTORY_PREDICTIONS,
     method: HttpMethod.GET,
   },
+  [TauriCommand.STRATEGY_HISTORY]: { route: RoutesApi.BETS, method: HttpMethod.GET },
+  [TauriCommand.BETS_EXPORT]: { route: RoutesApi.BETS_EXPORT, method: HttpMethod.GET },
   [TauriCommand.HISTORY_CURVE]: { route: RoutesApi.HISTORY_CURVE, method: HttpMethod.GET },
   [TauriCommand.PREDICTIONS_EXPORT]: {
     route: RoutesApi.PREDICTIONS_EXPORT,
@@ -277,6 +299,16 @@ export const startImportTokens = async (
     )
   ).import;
 
+export const openAccountsFile = async (
+  request: OpenAccountsFileRequestType,
+): Promise<AccountsFileOpeningType<AccountSettingsType>> =>
+  transport(TauriCommand.OPEN_ACCOUNTS_FILE, { data: request }, { request });
+
+export const startImportAccounts = async (
+  request: ImportAccountsRequestType<AccountSettingsType>,
+): Promise<ImportTokensFlowViewType> =>
+  (await transport(TauriCommand.IMPORT_ACCOUNTS, { data: request }, { request })).import;
+
 export const lookupChannel = async (login: string): Promise<ChannelType> =>
   (
     await transport(
@@ -359,6 +391,11 @@ export const fetchHistoryCurve = async (
   query: HistoryCurveQueryType,
 ): Promise<HistoryCurveResponseType> =>
   transport(TauriCommand.HISTORY_CURVE, { params: query }, { query });
+
+export const fetchStrategyHistory = async (
+  query: StrategyHistoryQueryType,
+): Promise<StrategyHistoryResponseType> =>
+  transport(TauriCommand.STRATEGY_HISTORY, { params: query }, { query });
 
 export const fetchPredictionsExport = async (
   query: PredictionExportQueryType,
@@ -708,6 +745,23 @@ export const saveAccountSettingsFile = async (
   return null;
 };
 
+// ! The accounts with their sign-in, saved likewise; on desktop the app writes the file itself, its
+// content never reaching this page.
+export const saveAccountsFile = async (
+  request: ExportAccountsRequestType,
+  filename: string,
+): Promise<string | null> => {
+  if (isTauri()) {
+    return invoke(TauriCommand.SAVE_ACCOUNTS_FILE, { request });
+  }
+
+  const { content } = await transport(TauriCommand.EXPORT_ACCOUNTS, { data: request }, { request });
+
+  downloadFile(content, EXPORT_TYPES[ExportFormat.JSON].type, filename);
+
+  return null;
+};
+
 export type ExportPredictionsOutcomeType = {
   predictions: number;
   truncated: boolean;
@@ -728,6 +782,28 @@ export const exportPredictionsToFile = async (
   downloadFile(response.content, EXPORT_TYPES[query.format].type, filename);
 
   return { predictions: response.predictions, truncated: response.truncated };
+};
+
+export type ExportBetsOutcomeType = {
+  bets: number;
+  truncated: boolean;
+  // ! Only on desktop, where the command itself names the saved file.
+  path?: string;
+} | null;
+
+export const exportBetsToFile = async (
+  query: BetsExportQueryType,
+  filename: string,
+): Promise<ExportBetsOutcomeType> => {
+  if (isTauri()) {
+    return invoke(TauriCommand.EXPORT_BETS_FILE, { query });
+  }
+
+  const response = await transport(TauriCommand.BETS_EXPORT, { params: query }, { query });
+
+  downloadFile(response.content, EXPORT_TYPES[query.format].type, filename);
+
+  return { bets: response.bets, truncated: response.truncated };
 };
 
 export const checkForUpdate = async (): Promise<AvailableUpdateType | null> => {

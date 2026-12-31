@@ -10,13 +10,11 @@
     DialogTitle,
   } from "$lib/components/ui/dialog";
   import { cn } from "$lib/utils";
-  import { t } from "../../lib/i18n/i18n.svelte";
-  import Dialog from "./Dialog.svelte";
   import DialogActions from "./DialogActions.svelte";
+  import DiscardDialog from "./DiscardDialog.svelte";
   import IconButton from "./IconButton.svelte";
   import RichText from "./RichText.svelte";
-  import TextButton from "./TextButton.svelte";
-  import { ButtonSize, ButtonType, ButtonVariant } from "./button.constants";
+  import { ButtonSize, ButtonVariant } from "./button.constants";
   import { IconName } from "../../lib/icons.constants";
   import { overlay } from "../../lib/state/overlay.svelte";
   import { edgeFade } from "./edge-fade.utils";
@@ -37,6 +35,8 @@
     children: Snippet;
     lead?: Snippet;
     footer?: Snippet;
+    // ! The button that removes what the window is about; never at the end of its body.
+    removal?: Snippet | undefined;
     // ! Its own size, past what `wide` gives.
     class?: string;
     // ! Its content fills the body's height and scrolls its own part (a results list), the rest
@@ -56,6 +56,7 @@
     children,
     lead,
     footer,
+    removal,
     class: className,
     fill = false,
   }: DialogPropsType = $props();
@@ -244,46 +245,16 @@
             bind:this={body}
             onscroll={(event) => (scrolled = event.currentTarget.scrollTop > 0)}
             {@attach edgeFade}
+            data-dialog-body
           >
             {@render children()}
           </div>
           {#if footer}
-            <DialogActions>{@render footer()}</DialogActions>
+            <DialogActions {removal} small={!wide}>{@render footer()}</DialogActions>
           {/if}
         </div>
       {/if}
     </DialogContent>
   </DialogRoot>
-  <Dialog
-    open={discarding}
-    title={t.discard_title()}
-    wide={false}
-    dismissible={true}
-    dirty={false}
-    busy={false}
-    closeLabel={t.common_close()}
-    onclose={() => (discarding = false)}
-  >
-    <p class="text-hint text-muted-foreground">{t.common_unsaved_lost()}</p>
-    {#snippet footer()}
-      <TextButton
-        label={t.discard_keep()}
-        icon={IconName.EDIT}
-        variant={ButtonVariant.OUTLINE}
-        size={ButtonSize.MD}
-        type={ButtonType.BUTTON}
-        disabled={false}
-        onclick={() => (discarding = false)}
-      />
-      <TextButton
-        label={t.discard_confirm()}
-        icon={IconName.TRASH}
-        variant={ButtonVariant.DANGER}
-        size={ButtonSize.MD}
-        type={ButtonType.BUTTON}
-        disabled={false}
-        onclick={discard}
-      />
-    {/snippet}
-  </Dialog>
+  <DiscardDialog open={discarding} onkeep={() => (discarding = false)} ondiscard={discard} />
 {/if}

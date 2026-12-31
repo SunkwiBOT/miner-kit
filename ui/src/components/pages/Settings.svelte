@@ -11,10 +11,9 @@
   import { sameValue } from "../../lib/compare.utils";
   import { t } from "../../lib/i18n/i18n.svelte";
   import { run } from "../../lib/state/session";
-  import { ToastKind } from "../../lib/state/state.constants";
   import { resolvedTimeZone } from "../../lib/time/time.svelte";
   import { saveGlobalSettings } from "../../lib/state/preferences.svelte";
-  import { failureToast, toast } from "../../lib/state/toasts";
+  import { failureToast } from "../../lib/state/toasts";
   import SettingsAbout from "../settings/SettingsAbout.svelte";
   import SettingsCatalogue from "../settings/SettingsCatalogue.svelte";
   import SettingsDesktop from "../settings/SettingsDesktop.svelte";
@@ -106,26 +105,18 @@
 
   const dirty = $derived(edited || autostartEdited || nameEdited || invalid);
 
-  let saving = $state(false);
-
-  const save = async (): Promise<void> => {
-    const globalEdited = edited;
-    const toastless = globalEdited || autostartEdited;
-
-    saving = true;
+  const save = async (): Promise<boolean> => {
+    let done = true;
 
     if (nameEdited && nameDraft !== null) {
-      if (
-        await run(
-          { command: CommandName.SET_MINER_NAME, name: nameDraft.trim() || null },
-          toastless ? undefined : t.common_saved(),
-        )
-      ) {
+      if (await run({ command: CommandName.SET_MINER_NAME, name: nameDraft.trim() || null })) {
         nameDraft = null;
+      } else {
+        done = false;
       }
     }
 
-    if (globalEdited) {
+    if (edited) {
       const before = new Map(Object.entries(base));
       const changes = Object.fromEntries(
         Object.entries($state.snapshot(draft)).filter(
@@ -155,6 +146,8 @@
         draft.quiet_window.time_zone = resolvedZone;
         draft.notifications.summary.time_zone = resolvedZone;
         base = $state.snapshot(draft);
+      } else {
+        done = false;
       }
     }
 
@@ -162,16 +155,13 @@
       try {
         await setAutostart(autostartDraft);
         autostart = autostartDraft;
-
-        if (!globalEdited) {
-          toast(ToastKind.SUCCESS, t.common_saved());
-        }
       } catch (e: unknown) {
         failureToast(e);
+        done = false;
       }
     }
 
-    saving = false;
+    return done;
   };
 
   const reset = (): void => {
@@ -316,7 +306,5 @@
     </div>
   </SettingsLayout>
 
-  {#if dirty}
-    <UnsavedBar {saving} {invalid} oncancel={reset} onsave={save} />
-  {/if}
+  <UnsavedBar {dirty} kept={false} {invalid} oncancel={reset} onsave={save} />
 </PageBody>

@@ -166,6 +166,8 @@
               <HistoryEvent
                 event={entry.event}
                 prediction={entry.prediction}
+                at={entry.at}
+                repeat={entry.repeat}
                 {showAccount}
                 wide={true}
               />
@@ -188,6 +190,8 @@
             <HistoryEvent
               event={entry.event}
               prediction={entry.prediction}
+              at={entry.at}
+              repeat={entry.repeat}
               {showAccount}
               wide={false}
             />

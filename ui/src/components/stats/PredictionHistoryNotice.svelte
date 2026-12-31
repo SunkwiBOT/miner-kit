@@ -5,6 +5,7 @@
   import { peopleMarkers } from "../../lib/format.utils";
   import { t } from "../../lib/i18n/i18n.svelte";
   import { noticeDismissed } from "../../lib/notices/notices.svelte";
+  import { realStrategyOf } from "../../lib/points/strategies";
   import { AccountSettingRow, AccountSettingsSection } from "../../lib/state/routes.constants";
   import { openSetting } from "../../lib/state/section-spy.svelte";
   import { Page } from "../../lib/state/state.constants";
@@ -27,7 +28,9 @@
         !account.settings.channel_points.prediction_history &&
         farmsPoints(account.settings) &&
         account.settings.channel_points.streamers.some(
-          (streamer) => streamer.enabled && streamer.predictions.enabled,
+          (streamer) =>
+            streamer.enabled &&
+            realStrategyOf(account.settings.channel_points, streamer)?.predictions.enabled,
         ),
     ),
   );

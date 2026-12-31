@@ -43,6 +43,28 @@ pub fn replace_private(path: &Path, content: &[u8]) -> std::io::Result<()> {
     Ok(())
 }
 
+// ! A file the user places themselves, one of that name replaced: written there and nowhere beside
+// it, readable by them alone where the filesystem keeps modes (a USB stick often does not).
+pub fn save_private(path: &Path, content: &[u8]) -> std::io::Result<()> {
+    let mut options = std::fs::OpenOptions::new();
+
+    options.write(true).create(true).truncate(true);
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+
+        options.mode(0o600);
+    }
+
+    let mut file = options.open(path)?;
+    // ! One already there keeps its own mode when opened.
+    let _ = private_file(path);
+
+    file.write_all(content)?;
+    file.sync_all()
+}
+
 fn write_staged(path: &Path, content: &[u8]) -> std::io::Result<PathBuf> {
     let mut staged = path.as_os_str().to_owned();
 

@@ -7,6 +7,7 @@ pub mod local_api_server;
 pub mod open_url;
 pub mod remote_access;
 pub mod tray;
+mod update_keys;
 pub mod updates;
 pub mod window_place;
 

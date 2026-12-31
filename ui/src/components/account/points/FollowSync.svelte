@@ -16,7 +16,6 @@
   import { accountPerson, personMarker, strong } from "../../../lib/text.utils";
   import { relativeTime } from "../../../lib/time/time.utils";
   import { APP_TITLE } from "../../../platform/platform.constants";
-  import ActionButton from "../../ui/ActionButton.svelte";
   import ChannelLink from "../../ui/ChannelLink.svelte";
   import Icon from "../../ui/Icon.svelte";
   import OverflowNames from "../../ui/OverflowNames.svelte";
@@ -25,6 +24,7 @@
   import Setting from "../../ui/Setting.svelte";
   import SwitchedPart from "../../ui/SwitchedPart.svelte";
   import TextButton from "../../ui/TextButton.svelte";
+  import IconButton from "../../ui/IconButton.svelte";
   import { ButtonSize, ButtonType, ButtonVariant } from "../../ui/button.constants";
   import { MenuAlign } from "../../ui/menu.constants";
   import { AvatarSize } from "../../ui/picture.constants";
@@ -107,7 +107,7 @@
   <div class="mb-3 rounded-lg border bg-muted/35 p-3" data-follow-sync-options>
     <SwitchedPart on={sync.enabled} class="flex flex-col gap-3">
       <div class="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-        <span class="flex flex-wrap items-center gap-2 text-sm">
+        <span class="flex items-center gap-2 text-sm">
           <span>{t.follow_sync_interval()}</span>
           <span class="w-48">
             <Select
@@ -127,20 +127,19 @@
                 )}
             />
           </span>
-        </span>
-        {#if sync.enabled}<span class="ml-auto max-sm:ml-0">
-            <ActionButton
+          {#if sync.enabled}
+            <!-- ! Beside a picker, « refresh » is its icon alone, its words in the tip. -->
+            <IconButton
               icon={IconName.REFRESH}
               label={t.follow_sync_now()}
-              busyLabel={t.common_refreshing()}
               busy={asked || view.running}
               disabled={false}
               variant={ButtonVariant.OUTLINE}
               size={ButtonSize.MD}
-              type={ButtonType.BUTTON}
               onclick={readNow}
             />
-          </span>{/if}
+          {/if}
+        </span>
       </div>
       {#if sync.enabled}<div
           class="flex flex-col gap-2 border-t pt-3 text-hint text-muted-foreground"

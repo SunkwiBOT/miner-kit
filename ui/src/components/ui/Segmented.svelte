@@ -29,15 +29,18 @@
     tip?: string;
   };
 
+  // ! `asks`: choosing one asks first, so it takes a press. Otherwise the focus alone chooses, and the
+  // focus coming back on it once the question is closed would ask again.
   type SegmentedPropsType = {
     value: T;
     options: OptionType[];
     label: string;
     panel?: string;
+    asks?: boolean;
     onchange: (value: T) => void;
   };
 
-  let { value, options, label, panel, onchange }: SegmentedPropsType = $props();
+  let { value, options, label, panel, asks = false, onchange }: SegmentedPropsType = $props();
   let strip = $state<HTMLDivElement>();
 
   // ! Again whenever the row changes width (counts and fonts arriving after it is drawn), which
@@ -86,6 +89,7 @@
 
 <Tabs
   class="max-w-full min-w-0"
+  activationMode={asks ? "manual" : "automatic"}
   bind:value={
     () => value,
     (next) => {

@@ -11,3 +11,6 @@ export const HOME_ACCOUNT_VAR = "--home-account";
 export const HOME_ACCOUNT_MIN_REM = 8;
 export const HOME_ACCOUNT_MAX_REM = 12;
 export const HOME_GRIP_GAP_REM = 0.75;
+
+// ! A window that grows or shrinks with a part of its content follows it, never in one jump.
+export const SECTION_SLIDE_MS = 180;

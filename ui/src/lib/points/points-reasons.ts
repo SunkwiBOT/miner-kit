@@ -27,25 +27,25 @@ const SHARED_POINTS_REASONS = {
     label: () => t.channel_points_reason_balance(),
     hint: () => t.channel_points_reason_balance_hint(),
     icon: IconName.CHANNEL_POINTS,
-    meaning: BadgeMeaning.LABEL,
+    meaning: BadgeMeaning.REASON,
   },
   [PointsReason.LIST_ORDER]: {
     label: () => t.channel_points_reason_list_order(),
     hint: () => t.channel_points_reason_list_order_hint(),
     icon: IconName.LIST_ORDERED,
-    meaning: BadgeMeaning.LABEL,
+    meaning: BadgeMeaning.REASON,
   },
   [PointsReason.MILESTONE_REACHED]: {
     label: () => t.channel_points_reason_milestone_reached(),
     hint: () => t.channel_points_reason_milestone_reached_hint(),
     icon: IconName.TARGET,
-    meaning: BadgeMeaning.LABEL,
+    meaning: BadgeMeaning.REASON,
   },
   [PointsReason.FOLLOWED]: {
     label: () => t.channel_points_reason_followed(),
     hint: () => t.channel_points_reason_followed_hint(),
     icon: IconName.HEART_FILLED,
-    meaning: BadgeMeaning.LABEL,
+    meaning: BadgeMeaning.REASON,
   },
 } satisfies Partial<Record<PointsReason, PointsReasonViewType>>;
 

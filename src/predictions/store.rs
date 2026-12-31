@@ -38,22 +38,6 @@ CREATE TABLE IF NOT EXISTS prediction_stake (
     PRIMARY KEY (account_id, prediction_id)
 ) STRICT;
 
-CREATE TABLE IF NOT EXISTS virtual_bet (
-    account_id    TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE,
-    channel       TEXT NOT NULL,
-    strategy_id   TEXT NOT NULL,
-    prediction_id TEXT NOT NULL,
-    outcome       TEXT NOT NULL,
-    stake         INTEGER NOT NULL,
-    placed_at     INTEGER NOT NULL,
-    result        TEXT,
-    payout        INTEGER,
-    settled_at    INTEGER,
-    PRIMARY KEY (account_id, channel, strategy_id, prediction_id)
-) STRICT;
-CREATE INDEX IF NOT EXISTS virtual_bet_open ON virtual_bet(account_id, prediction_id)
-    WHERE result IS NULL;
-
 CREATE TABLE IF NOT EXISTS prediction_detail (
     account_id     TEXT NOT NULL,
     prediction_id  TEXT NOT NULL,

@@ -104,10 +104,12 @@
   </svelte:element>
 {/snippet}
 
-<!-- ! Boxed, the box scrolls; the rows' own element inside it keeps the room of the rows not drawn. -->
+<!-- ! Boxed, the box scrolls; the rows' own element inside it keeps the room of the rows not drawn. A
+     grid's box always keeps its bar's room: its columns follow its width, and its height its columns. -->
 {#if size === ListSize.BOX}
   <div
-    class={cn("overflow-y-auto", className)}
+    class={cn("overflow-y-auto", grid && "[scrollbar-gutter:stable]", className)}
+    data-keeps-bar-room={grid ? "" : undefined}
     style:max-height={list.cap === null ? undefined : `${list.cap}px`}
     {@attach edgeFade}
   >

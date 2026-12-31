@@ -6,6 +6,7 @@
   import { applyToAccounts, bulk, closeBulk } from "../../lib/state/bulk.svelte";
   import { wouldChange } from "../../lib/state/bulk.utils";
   import { account, app } from "../../lib/state/app.svelte";
+  import { realBetsAgreed } from "../../lib/state/real-bets.svelte";
   import TextButton from "../ui/TextButton.svelte";
   import { accountPerson, personMarker, strong } from "../../lib/text.utils";
   import ActionButton from "../ui/ActionButton.svelte";
@@ -52,9 +53,19 @@
 
   const apply = async (): Promise<void> => {
     applying = true;
-    await applyToAccounts(selected);
+
+    const agreed = await realBetsAgreed(
+      others
+        .filter((a) => selected.includes(a.id))
+        .map((a) => ({ account: a, changes: bulk.changes })),
+    );
+
+    if (agreed) {
+      await applyToAccounts(selected);
+      closeBulk();
+    }
+
     applying = false;
-    closeBulk();
   };
 </script>
 
@@ -88,6 +99,7 @@
       label={t.bulk_accounts()}
       allLabel={t.common_select_all()}
       noneLabel={t.common_select_none()}
+      search={t.select_search()}
       empty={t.bulk_no_accounts()}
       onchange={(value) => (selected = value)}
     />

@@ -16,10 +16,69 @@ const MARGIN: f32 = 40.0;
 const RIGHT: f32 = WIDTH - MARGIN;
 const APP_HEIGHT: f32 = 900.0;
 const STRIP_HEIGHT: f32 = 480.0;
+// ! What the strip grows by for the virtual bets.
+const STRIP_VIRTUAL: f32 = 116.0;
 
-const BAND_HEIGHT: f32 = 210.0;
-const TILES_TOP: f32 = 250.0;
-const TILE_HEIGHT: f32 = 210.0;
+// ! Where each part of the cards stands. The picture keeps its height with the virtual bets in it:
+// the others give them their room.
+struct Rows {
+    band: f32,
+    title: (f32, f32),
+    date: (f32, f32),
+    cat: (f32, f32),
+    tiles: (f32, f32),
+    figure: f32,
+    label: f32,
+    // ! From a figure's baseline to its label's.
+    label_below: f32,
+    drops: (f32, f32),
+    reward: f32,
+    virtual_bets: (f32, f32),
+    to_look_at: (f32, f32),
+    all_well: (f32, f32),
+    footer: f32,
+}
+
+const ROWS: Rows = Rows {
+    band: 210.0,
+    title: (60.0, 98.0),
+    date: (38.0, 160.0),
+    cat: (1030.0, 0.52),
+    tiles: (250.0, 210.0),
+    figure: 62.0,
+    label: 36.0,
+    label_below: 84.0,
+    drops: (492.0, 150.0),
+    reward: 116.0,
+    virtual_bets: (0.0, 0.0),
+    to_look_at: (668.0, 150.0),
+    all_well: (692.0, 110.0),
+    footer: 868.0,
+};
+
+// ! Without anything to look at, the drops take some of the room it leaves.
+const ROWS_WELL: Rows = Rows {
+    drops: (492.0, 170.0),
+    ..ROWS
+};
+
+const ROWS_VIRTUAL: Rows = Rows {
+    band: 168.0,
+    title: (56.0, 80.0),
+    date: (36.0, 134.0),
+    cat: (1040.0, 0.42),
+    tiles: (192.0, 166.0),
+    figure: 50.0,
+    label: 34.0,
+    label_below: 62.0,
+    drops: (380.0, 124.0),
+    reward: 96.0,
+    virtual_bets: (526.0, 138.0),
+    to_look_at: (686.0, 136.0),
+    all_well: (690.0, 120.0),
+    footer: 872.0,
+};
+
 const TILE_GAP: f32 = 35.0;
 const TILES_WIDTH: f32 = RIGHT - MARGIN - 2.0 * TILE_GAP;
 // ! What a tile keeps beside its figure (the icon, the edges) and its label.
@@ -30,13 +89,10 @@ const LABEL_EDGES: f32 = 44.0;
 const FIGURES_LEAST: f32 = 0.8;
 const SHRINK_STEP: f32 = 0.02;
 const SHRINK_LEAST: f32 = 0.4;
-// ! From a figure's baseline to its label's.
-const LABEL_BELOW: f32 = 84.0;
 // ! Three tiles side by side keep one line for their figures and one for their labels, each tile's
 // text at most this far from the middle of its box.
 const OFF_CENTRE: f32 = 0.25;
 
-const REWARD: f32 = 116.0;
 const REWARD_GAP: f32 = 14.0;
 const PORTRAIT: f32 = 48.0;
 const SMALLEST: f32 = 26.0;
@@ -49,6 +105,8 @@ const CLOCK: &str = "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 6v6l4 2
 const TROPHY: &str = "<path d=\"M10 14.66V17a1 1 0 0 1-1 1 2 2 0 0 0-2 2v2\"/><path d=\"M14 14.66V17a1 1 0 0 0 1 1 2 2 0 0 1 2 2v2\"/><path d=\"M17.916 10H19.5A2.5 2.5 0 0 0 22 7.5V5a1 1 0 0 0-1-1h-3\"/><path d=\"M4 22h16\"/><path d=\"M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z\"/><path d=\"M6.084 10H4.5A2.5 2.5 0 0 1 2 7.5V5a1 1 0 0 1 1-1h3\"/>";
 const GIFT: &str = "<path d=\"M12 7v14\"/><path d=\"M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8\"/><path d=\"M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5\"/><rect x=\"3\" y=\"7\" width=\"18\" height=\"4\" rx=\"1\"/>";
 const CIRCLE_CHECK: &str = "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m16 9-5.5 5.5L8 12\"/>";
+
+const CHART: &str = "<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"M18 17V9\"/><path d=\"M13 17V5\"/><path d=\"M8 17v-3\"/>";
 
 pub(super) struct Drawing {
     pub look: &'static Look,
@@ -99,7 +157,15 @@ impl Drawing {
     fn svg(&self, style: SummaryStyle) -> String {
         let (height, body) = match style {
             SummaryStyle::App => (APP_HEIGHT, self.app()),
-            SummaryStyle::Strip => (STRIP_HEIGHT, self.strip()),
+            SummaryStyle::Strip => {
+                let grown = if self.day.virtual_bets.is_some() {
+                    STRIP_VIRTUAL
+                } else {
+                    0.0
+                };
+
+                (STRIP_HEIGHT + grown, self.strip(grown))
+            }
         };
 
         format!(
@@ -122,28 +188,34 @@ impl Drawing {
     fn app(&self) -> String {
         let theme = &self.look.theme;
         let day = &self.day;
+        let rows = match (day.virtual_bets, day.attention.is_empty()) {
+            (Some(_), _) => ROWS_VIRTUAL,
+            (None, true) => ROWS_WELL,
+            (None, false) => ROWS,
+        };
+        let band = rows.band;
         let mut body = format!(
-            "<rect width=\"{WIDTH}\" height=\"{BAND_HEIGHT}\" fill=\"{}\"/>",
+            "<rect width=\"{WIDTH}\" height=\"{band}\" fill=\"{}\"/>",
             theme.band
         );
-        let title = self.lettering(60.0, true, theme.on_band);
-        let date = self.lettering(38.0, false, theme.on_band);
+        let title = self.lettering(rows.title.0, true, theme.on_band);
+        let date = self.lettering(rows.date.0, false, theme.on_band);
         let under = format!("{} · {}", self.told.date, self.told.accounts);
 
         title.fitted(&self.told.title, 850.0).write(
             &mut body,
             &self.told.title,
             MARGIN,
-            98.0,
+            rows.title.1,
             "start",
         );
         date.fitted(&under, 850.0)
-            .write(&mut body, &under, MARGIN, 160.0, "start");
+            .write(&mut body, &under, MARGIN, rows.date.1, "start");
 
         // ! Its tail hangs below its seat: here the band ends there, and the tiles come next.
         let _ = write!(
             body,
-            "<clipPath id=\"band\"><rect width=\"{WIDTH}\" height=\"{BAND_HEIGHT}\"/></clipPath>\
+            "<clipPath id=\"band\"><rect width=\"{WIDTH}\" height=\"{band}\"/></clipPath>\
              <g clip-path=\"url(#band)\">"
         );
 
@@ -151,49 +223,36 @@ impl Drawing {
             sleeping_cat(
                 &mut body,
                 920.0,
-                BAND_HEIGHT,
-                0.95,
+                band,
+                0.95 * band / ROWS.band,
                 theme.on_band,
                 theme.band,
             );
-            self.snore(&mut body, 1140.0, 92.0);
+            self.snore(&mut body, 1140.0, band - 118.0);
         } else {
-            sitting_cat(&mut body, 1030.0, BAND_HEIGHT, 0.52, theme.on_band);
+            sitting_cat(&mut body, rows.cat.0, band, rows.cat.1, theme.on_band);
         }
 
         body.push_str("</g>");
 
-        self.tiles(&mut body);
+        let row = |(y, height): (f32, f32)| Card {
+            x: MARGIN,
+            y,
+            width: RIGHT - MARGIN,
+            height,
+        };
 
-        let troubled = !day.attention.is_empty();
+        self.tiles(&mut body, &rows);
+        self.drops(&mut body, &row(rows.drops), rows.reward);
 
-        self.drops(
-            &mut body,
-            &Card {
-                x: MARGIN,
-                y: 492.0,
-                width: RIGHT - MARGIN,
-                height: if troubled { 150.0 } else { 170.0 },
-            },
-        );
+        if day.virtual_bets.is_some() {
+            self.virtual_bets(&mut body, &row(rows.virtual_bets));
+        }
 
-        if troubled {
-            self.to_look_at(
-                &mut body,
-                &Card {
-                    x: MARGIN,
-                    y: 668.0,
-                    width: RIGHT - MARGIN,
-                    height: 150.0,
-                },
-            );
+        if !day.attention.is_empty() {
+            self.to_look_at(&mut body, &row(rows.to_look_at));
         } else {
-            let card = Card {
-                x: MARGIN,
-                y: 692.0,
-                width: RIGHT - MARGIN,
-                height: 110.0,
-            };
+            let card = row(rows.all_well);
 
             boxed(&mut body, &card, theme.card, theme.border, 2.0, "");
             icon(
@@ -214,30 +273,34 @@ impl Drawing {
             );
         }
 
-        self.footer(&mut body, MARGIN, 868.0);
+        self.footer(&mut body, MARGIN, rows.footer);
 
         body
     }
 
-    fn strip(&self) -> String {
+    fn strip(&self, grown: f32) -> String {
         const TEXT: f32 = 345.0;
 
+        let height = STRIP_HEIGHT + grown;
+        let seat = 420.0 + grown;
         let theme = &self.look.theme;
         let day = &self.day;
         let mut body = format!(
-            "<rect width=\"300\" height=\"{STRIP_HEIGHT}\" fill=\"{}\"/>\
-             <path d=\"M0 425H300\" stroke=\"{}\" stroke-width=\"10\"/>",
-            theme.band, theme.on_band
+            "<rect width=\"300\" height=\"{height}\" fill=\"{}\"/>\
+             <path d=\"M0 {}H300\" stroke=\"{}\" stroke-width=\"10\"/>",
+            theme.band,
+            seat + 5.0,
+            theme.on_band
         );
         let title = self.lettering(46.0, true, theme.text);
         let date = self.lettering(32.0, false, theme.muted);
         let under = format!("{} · {}", self.told.date, self.told.accounts);
 
         if day.quiet() {
-            sleeping_cat(&mut body, 22.0, 420.0, 0.95, theme.on_band, theme.band);
-            self.snore(&mut body, 205.0, 290.0);
+            sleeping_cat(&mut body, 22.0, seat, 0.95, theme.on_band, theme.band);
+            self.snore(&mut body, 205.0, seat - 130.0);
         } else {
-            sitting_cat(&mut body, 140.0, 420.0, 0.95, theme.on_band);
+            sitting_cat(&mut body, 140.0, seat, 0.95, theme.on_band);
         }
 
         title.fitted(&self.told.title, RIGHT - TEXT).write(
@@ -277,7 +340,19 @@ impl Drawing {
             ),
         }
 
-        self.footer(&mut body, TEXT, 445.0);
+        if day.virtual_bets.is_some() {
+            self.virtual_bets(
+                &mut body,
+                &Card {
+                    x: TEXT,
+                    y: 404.0,
+                    width: RIGHT - TEXT,
+                    height: grown - 16.0,
+                },
+            );
+        }
+
+        self.footer(&mut body, TEXT, 445.0 + grown);
 
         body
     }
@@ -312,7 +387,77 @@ impl Drawing {
         }
     }
 
-    fn tiles(&self, body: &mut String) {
+    // ! Dashed, its figures in the text's own colour: nothing here was earned nor lost.
+    fn virtual_bets(&self, body: &mut String, card: &Card) {
+        const ICON: f32 = 52.0;
+        const EDGE: f32 = 28.0;
+        const GAP: f32 = 36.0;
+
+        let theme = &self.look.theme;
+        let middle = card.middle();
+        let scale = (card.height / ROWS_VIRTUAL.virtual_bets.1).max(0.8);
+        let title = self.lettering(40.0 * scale, true, theme.text);
+        let value = self.lettering(48.0 * scale, true, theme.text);
+        let label = self.lettering(32.0 * scale, false, theme.muted);
+        let (above, below) = (middle - 8.0 * scale, middle + 38.0 * scale);
+        let start = card.x + EDGE + ICON + 24.0;
+        let columns = [
+            (&self.told.virtual_bets, &self.told.bets_label),
+            (&self.told.summary_virtual_net, &self.told.virtual_net_label),
+        ];
+        // ! The figures' side never takes more than this much of the card.
+        let room = (card.right() - EDGE - start) * 0.6;
+        let widths = columns
+            .map(|(figure, name)| value.measure(figure).width.max(label.measure(name).width));
+        let share = ((room - GAP) / widths.iter().sum::<f32>()).min(1.0);
+        let mut right = card.right() - EDGE;
+
+        boxed(
+            body,
+            card,
+            "none",
+            theme.muted,
+            3.0,
+            " stroke-dasharray=\"12 10\"",
+        );
+        icon(
+            body,
+            CHART,
+            card.x + EDGE,
+            middle - ICON / 2.0,
+            ICON,
+            theme.muted,
+        );
+
+        for ((figure, name), width) in columns.into_iter().zip(widths) {
+            let width = width * share;
+
+            value
+                .fitted(figure, width)
+                .write(body, figure, right, above, "end");
+            label
+                .fitted(name, width)
+                .write(body, name, right, below, "end");
+            right -= width + GAP;
+        }
+
+        title.fitted(&self.told.virtual_title, right - start).write(
+            body,
+            &self.told.virtual_title,
+            start,
+            above,
+            "start",
+        );
+        label.fitted(&self.told.virtual_note, right - start).write(
+            body,
+            &self.told.virtual_note,
+            start,
+            below,
+            "start",
+        );
+    }
+
+    fn tiles(&self, body: &mut String, rows: &Rows) {
         let theme = &self.look.theme;
         let no_bet = self.day.bets.settled == 0;
         let tiles = [
@@ -339,8 +484,8 @@ impl Drawing {
             },
         ];
         // ! One size for the three figures, one for the three labels, the tiles as wide as they need.
-        let value = self.lettering(62.0, true, theme.text);
-        let label = self.lettering(36.0, false, theme.muted);
+        let value = self.lettering(rows.figure, true, theme.text);
+        let label = self.lettering(rows.label, false, theme.muted);
         let measured = tiles.each_ref().map(|tile| {
             (
                 value.measure(tile.value).width,
@@ -352,10 +497,11 @@ impl Drawing {
         let widths = evened(needs, TILES_WIDTH);
         let value = value.sized(value.size * figures);
         let label = label.sized(label.size * labels);
-        let middle = TILES_TOP + TILE_HEIGHT / 2.0;
+        let (top, height) = rows.tiles;
+        let middle = top + height / 2.0;
         let centred = tiles.each_ref().map(|tile| {
             let top = value.measure(tile.value).top;
-            let bottom = LABEL_BELOW + label.measure(tile.label).bottom;
+            let bottom = rows.label_below + label.measure(tile.label).bottom;
 
             middle - (top + bottom) / 2.0
         });
@@ -368,9 +514,9 @@ impl Drawing {
         for ((tile, centred), width) in tiles.iter().zip(centred).zip(widths) {
             let card = Card {
                 x,
-                y: TILES_TOP,
+                y: top,
                 width,
-                height: TILE_HEIGHT,
+                height,
             };
             x += width + TILE_GAP;
 
@@ -400,11 +546,17 @@ impl Drawing {
                 ..value
             }
             .write(body, tile.value, card.x + 88.0, line, "start");
-            label.write(body, tile.label, card.x + 28.0, line + LABEL_BELOW, "start");
+            label.write(
+                body,
+                tile.label,
+                card.x + 28.0,
+                line + rows.label_below,
+                "start",
+            );
         }
     }
 
-    fn drops(&self, body: &mut String, card: &Card) {
+    fn drops(&self, body: &mut String, card: &Card, reward: f32) {
         let theme = &self.look.theme;
         let none = self.day.drops == 0;
         let middle = card.middle();
@@ -434,16 +586,16 @@ impl Drawing {
 
         let hidden = self.day.drops as usize - self.images.rewards.len();
         let tiles = self.images.rewards.len() + usize::from(hidden > 0);
-        let row = tiles as f32 * (REWARD + REWARD_GAP) - REWARD_GAP;
+        let row = tiles as f32 * (reward + REWARD_GAP) - REWARD_GAP;
         let left = card.right() - 28.0 - row;
-        let top = middle - REWARD / 2.0;
+        let top = middle - reward / 2.0;
 
         for index in 0..tiles {
             let tile = Card {
-                x: left + index as f32 * (REWARD + REWARD_GAP),
+                x: left + index as f32 * (reward + REWARD_GAP),
                 y: top,
-                width: REWARD,
-                height: REWARD,
+                width: reward,
+                height: reward,
             };
 
             boxed(body, &tile, theme.background, theme.border, 2.0, "");
@@ -454,20 +606,27 @@ impl Drawing {
                     address,
                     tile.x + 10.0,
                     tile.y + 10.0,
-                    REWARD - 20.0,
+                    reward - 20.0,
                     "",
                 ),
-                Some(None) => icon(body, GIFT, tile.x + 34.0, tile.y + 34.0, 48.0, theme.muted),
+                Some(None) => icon(
+                    body,
+                    GIFT,
+                    tile.x + (reward - 48.0) / 2.0,
+                    tile.y + (reward - 48.0) / 2.0,
+                    48.0,
+                    theme.muted,
+                ),
                 None => {
                     let text = format!("+{hidden}");
                     let count = self
                         .lettering(40.0, true, theme.text)
-                        .fitted(&text, REWARD - 24.0);
+                        .fitted(&text, reward - 24.0);
 
                     count.write(
                         body,
                         &text,
-                        tile.x + REWARD / 2.0,
+                        tile.x + reward / 2.0,
                         middle + count.size * CAPITAL / 2.0,
                         "middle",
                     );

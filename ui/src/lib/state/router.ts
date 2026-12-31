@@ -2,6 +2,7 @@ import { isTauri } from "../api/tauri";
 import type { SnapshotType } from "../bindings/SnapshotType";
 import { account, app } from "./app.svelte";
 import {
+  address,
   followAddressWrites,
   followBrowserAddress,
   queryParams,
@@ -17,6 +18,8 @@ import {
   RouteParam,
 } from "./routes.constants";
 import { addressOf, parseRoute, routeAccount, routePath } from "./routes.utils";
+import { leaveThen } from "./leaving.svelte";
+import { overlay } from "./overlay.svelte";
 import { ACCOUNT_PAGES, HistoryMode, MouseButton, Page } from "./state.constants";
 import { closeSheets } from "./sheets";
 import { KEY_STORAGE_ACCOUNT } from "./storage.constants";
@@ -176,6 +179,10 @@ const arriveView = (): void => {
 // ! Once the vault is open: the views name accounts.
 export const followViewMemory = (): void => void loadViewMemory(movedViews, arriveView);
 
+const shownPath = (): string => routePath(app.page, account(app.selectedAccount)?.login ?? null);
+
+const shownHash = (): string => (address.section ? `#${address.section}` : "");
+
 const writeAddress = (mode: HistoryMode): void => {
   const login = isAccountPage(app.page) ? (account(app.selectedAccount)?.login ?? null) : null;
 
@@ -276,7 +283,7 @@ export const followSnapshotAccounts = (snapshot: SnapshotType): void => {
   }
 };
 
-export const navigate = (page: Page, accountId?: string): void => {
+const openPage = (page: Page, accountId?: string): void => {
   const next = isAccountPage(page) && !(accountId ?? app.selectedAccount) ? Page.HOME : page;
 
   app.page = next;
@@ -291,15 +298,44 @@ export const navigate = (page: Page, accountId?: string): void => {
   writeAddress(HistoryMode.PUSH);
 };
 
+// ! A page left with changes it would lose asks first (`leaveThen`); the same page of the same
+// account stays, its changes too.
+const openAfterLeaving = (page: Page, accountId: string | undefined, open: () => void): void => {
+  if (page === app.page && (accountId ?? app.selectedAccount) === app.selectedAccount) {
+    open();
+  } else {
+    leaveThen(open);
+  }
+};
+
+export const navigate = (page: Page, accountId?: string): void =>
+  openAfterLeaving(page, accountId, () => openPage(page, accountId));
+
+// ! `arrived`: what the page opens on, once the one before it is left.
+export const navigateAnd = (page: Page, accountId: string | undefined, arrived: () => void): void =>
+  openAfterLeaving(page, accountId, () => {
+    openPage(page, accountId);
+    arrived();
+  });
+
 // ! A page opened on one of its tabs, never on the tab it showed last.
 export const navigateTab = <T extends string | number>(
   page: Page,
   group: TabGroupType<T>,
   tab: T,
   accountId?: string,
-): void => {
-  navigate(page, accountId);
-  showTab(group, tab);
+): void => navigateAnd(page, accountId, () => showTab(group, tab));
+
+// ! The browser has moved already: the page's address comes back until the user agrees to leave it.
+const followHistory = (): void => {
+  if (!overlay.lost || location.pathname === shownPath()) {
+    followAddress();
+
+    return;
+  }
+
+  history.pushState(null, "", `${shownPath()}${address.query}${shownHash()}`);
+  leaveThen(() => history.back());
 };
 
 // ! The desktop app's window does not follow the mouse's back and forward buttons everywhere.
@@ -339,7 +375,7 @@ export const startRouting = (): void => {
   followAddress();
   window.addEventListener("pagehide", flushViewMemory);
 
-  window.addEventListener("popstate", followAddress);
+  window.addEventListener("popstate", followHistory);
   window.addEventListener("hashchange", () => {
     followBrowserAddress();
     followSection();

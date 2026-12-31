@@ -43,6 +43,7 @@
   import { NoticeTone } from "../ui/ui.constants";
   import DiscordPreview from "./DiscordPreview.svelte";
   import NtfyPreview from "./NtfyPreview.svelte";
+  import SummaryVirtual from "./SummaryVirtual.svelte";
   import TelegramPreview from "./TelegramPreview.svelte";
 
   type DailySummaryPropsType = { draft: GlobalSettingsType };
@@ -82,6 +83,9 @@
         ? notificationAppLanguage(draft)
         : draft.notifications.language,
     time_zone: zone,
+    per_account: summary.per_account,
+    virtual_bets: summary.virtual_bets,
+    virtual_picks: summary.virtual_picks,
   });
 
   const targets = $derived.by((): NotificationTestRequestType[] => {
@@ -250,6 +254,28 @@
           />
         </FormField>
       {/if}
+      <div class="flex flex-col border-t">
+        <Setting
+          title={t.summary_per_account()}
+          description={t.summary_per_account_hint()}
+          checked={summary.per_account}
+          disabled={false}
+          onchange={(on) => (draft.notifications.summary.per_account = on)}
+        />
+        <Setting
+          title={t.summary_virtual_title()}
+          description={t.summary_virtual_hint()}
+          checked={summary.virtual_bets}
+          disabled={false}
+          onchange={(on) => (draft.notifications.summary.virtual_bets = on)}
+        />
+        <SwitchedPart on={summary.virtual_bets}>
+          <SummaryVirtual
+            picks={summary.virtual_picks}
+            onchange={(picks) => (draft.notifications.summary.virtual_picks = picks)}
+          />
+        </SwitchedPart>
+      </div>
       {#if reachesNobody}
         <Notice tone={NoticeTone.WARNING} text={t.summary_no_target()} />
       {/if}

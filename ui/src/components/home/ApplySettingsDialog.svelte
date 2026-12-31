@@ -4,6 +4,7 @@
     EVERY_SETTING,
     nothingCopied,
     ownChannelsLeftOut,
+    settingsTaken,
     type SettingsCopyType,
   } from "../../lib/accounts/settings-copy";
   import type { AccountSnapshotType } from "../../lib/bindings/AccountSnapshotType";
@@ -13,6 +14,7 @@
   import { app } from "../../lib/state/app.svelte";
   import { accountPerson, strong } from "../../lib/text.utils";
   import OwnChannelLeftOut from "../account/OwnChannelLeftOut.svelte";
+  import StrategiesLost from "../account/StrategiesLost.svelte";
   import SettingsCopyFields from "../account/settings/SettingsCopyFields.svelte";
   import ActionButton from "../ui/ActionButton.svelte";
   import Dialog from "../ui/Dialog.svelte";
@@ -46,6 +48,8 @@
     parts = EVERY_SETTING;
     onclose();
   };
+
+  const changes = $derived(source ? [settingsTaken(source, parts)] : []);
 
   let applying = $state(false);
 
@@ -95,6 +99,7 @@
       {/if}
     </p>
     {#if source}<OwnChannelLeftOut accounts={ownChannelsLeftOut(source, targets, parts)} />{/if}
+    <StrategiesLost targets={targets.map((account) => ({ account, changes }))} />
   </div>
   {#snippet footer()}
     <TextButton

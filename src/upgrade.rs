@@ -1,6 +1,6 @@
-// ! A copy of the data folder taken once, before a version with a newer major
-// first opens it: the way back to the older version, with its database, its keys
-// and its other files. Kept inside the folder, so a Docker or Home Assistant
+// ! A copy of the data folder taken once, before a version with a newer major, or one that
+// changes what an older one could still read, first opens it: the way back to the older version,
+// with its database, its keys and its other files. Kept inside the folder, so a Docker or Home Assistant
 // volume keeps it too, for `BACKUP_KEPT_DAYS`: it holds the older version's data
 // as it was, secrets unsealed included.
 
@@ -36,18 +36,20 @@ pub fn needs_backup(stored: &str, running: &str) -> bool {
 // there (a start that stopped before the new version recorded itself) is kept as it
 // is. The lock file is the running process's, never the older version's data. The
 // copy is on the disk before this returns: the change it guards comes right after.
-pub fn back_up_before_major(
+// `reshapes`: this version changes the data for good, whatever its number.
+pub fn back_up_before_upgrade(
     dir: &Path,
     database: &Connection,
     database_file: &str,
     stored: &str,
     running: &str,
+    reshapes: bool,
 ) -> Result<Option<PathBuf>, BackupError> {
     let today = jiff::Zoned::now().date();
 
-    // ! Only once the folder is this major's: a start that refused the older
+    // ! Only once the folder is this version's: a start that refused the older
     // version's data leaves every copy of it in place.
-    if !needs_backup(stored, running) {
+    if !reshapes && !needs_backup(stored, running) {
         remove_expired_backups(dir, today);
 
         return Ok(None);

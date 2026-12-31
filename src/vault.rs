@@ -26,9 +26,6 @@ type Result<T> = std::result::Result<T, VaultError>;
 pub const KEY_LENGTH: usize = 32;
 const NONCE_LENGTH: usize = 12;
 const SALT_LENGTH: usize = 16;
-const KDF_MEMORY_KIB: u32 = 64 * 1024;
-const KDF_ITERATIONS: u32 = 3;
-const KDF_PARALLELISM: u32 = 1;
 pub const KEY_FILE: &str = "master.key";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -141,15 +138,41 @@ pub fn random_salt() -> String {
     b64(&salt)
 }
 
-// ! The one way the app hashes a password: the vault's key, the dashboard's chosen password.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum KdfAlgorithm {
+    Argon2id,
+}
+
+// ! How a password becomes a key, named in what leaves the app sealed with one (`accounts_file`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PasswordKdf {
+    pub algorithm: KdfAlgorithm,
+    pub memory_kib: u32,
+    pub iterations: u32,
+    pub parallelism: u32,
+}
+
+impl PasswordKdf {
+    pub const CURRENT: Self = Self {
+        algorithm: KdfAlgorithm::Argon2id,
+        memory_kib: 64 * 1024,
+        iterations: 3,
+        parallelism: 1,
+    };
+}
+
+// ! The one way the app hashes a password: the vault's key, the dashboard's chosen password, the
+// accounts file's.
 pub(crate) fn password_kdf() -> Argon2<'static> {
-    let params = Params::new(
-        KDF_MEMORY_KIB,
-        KDF_ITERATIONS,
-        KDF_PARALLELISM,
-        Some(KEY_LENGTH),
-    )
-    .expect("the parameters are within Argon2's bounds");
+    let PasswordKdf {
+        algorithm: KdfAlgorithm::Argon2id,
+        memory_kib,
+        iterations,
+        parallelism,
+    } = PasswordKdf::CURRENT;
+    let params = Params::new(memory_kib, iterations, parallelism, Some(KEY_LENGTH))
+        .expect("the parameters are within Argon2's bounds");
 
     Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
 }

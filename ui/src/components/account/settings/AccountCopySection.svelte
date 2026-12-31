@@ -4,6 +4,7 @@
     EVERY_SETTING,
     nothingCopied,
     ownChannelsLeftOut,
+    settingsTaken,
     type SettingsCopyType,
   } from "../../../lib/accounts/settings-copy";
   import type { AccountSnapshotType } from "../../../lib/bindings/AccountSnapshotType";
@@ -17,6 +18,7 @@
   import TextButton from "../../ui/TextButton.svelte";
   import { ButtonSize, ButtonType, ButtonVariant } from "../../ui/button.constants";
   import OwnChannelLeftOut from "../OwnChannelLeftOut.svelte";
+  import StrategiesLost from "../StrategiesLost.svelte";
   import SettingsCopyFields from "./SettingsCopyFields.svelte";
 
   type AccountCopySectionPropsType = { account: AccountSnapshotType };
@@ -104,6 +106,9 @@
   oncancel={() => (asking = false)}
 >
   {#snippet extra()}
-    {#if source}<OwnChannelLeftOut accounts={ownChannelsLeftOut(source, [account], parts)} />{/if}
+    {#if source}
+      <OwnChannelLeftOut accounts={ownChannelsLeftOut(source, [account], parts)} />
+      <StrategiesLost targets={[{ account, changes: [settingsTaken(source, parts)] }]} />
+    {/if}
   {/snippet}
 </ConfirmDialog>

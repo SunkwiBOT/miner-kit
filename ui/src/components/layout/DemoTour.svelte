@@ -163,7 +163,7 @@
       <TextButton
         label={t.demo_tour_skip()}
         icon={IconName.X}
-        variant={ButtonVariant.GHOST}
+        variant={ButtonVariant.OUTLINE}
         size={ButtonSize.SM}
         type={ButtonType.BUTTON}
         disabled={false}

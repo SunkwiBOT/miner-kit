@@ -27,6 +27,7 @@ type AppStateType = PlatformAppStateType & {
   unreachable: boolean;
   auth: AuthStateType;
   loginDialog: boolean;
+  importDialog: boolean;
   accountDialog: boolean;
   signedInToast: boolean;
   closeDialog: boolean;
@@ -58,6 +59,7 @@ export const app = $state<AppStateType>({
     checked: false,
   },
   loginDialog: false,
+  importDialog: false,
   accountDialog: false,
   signedInToast: false,
   closeDialog: false,

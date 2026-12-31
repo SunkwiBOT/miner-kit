@@ -38,3 +38,9 @@ export const liveSelection = (
   text: chosen === 0 ? none : sentence(chosen),
   widest: [...new Set([none, ...largestOfEachForm(total).map(sentence)])],
 });
+
+// ! In their own order otherwise.
+export const tickedFirst = <T>(items: readonly T[], ticked: (item: T) => boolean): T[] => [
+  ...items.filter(ticked),
+  ...items.filter((item) => !ticked(item)),
+];

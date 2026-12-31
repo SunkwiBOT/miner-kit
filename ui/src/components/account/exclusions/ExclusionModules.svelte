@@ -28,6 +28,7 @@
   import { BadgeMeaning } from "../../../lib/badge-meanings.constants";
   import {
     IGNORED_KIND_LABELS,
+    IGNORED_KIND_MEANINGS,
     PLATFORM_EXCLUSION_SIDES,
     exclusionText,
   } from "../../../platform/exclusions";
@@ -174,7 +175,10 @@
       <span class="ml-auto flex items-center gap-1.5" data-exclusion-badges>
         <span class="flex flex-wrap items-center justify-end gap-1.5">
           {#if item.kind}
-            <Badge text={IGNORED_KIND_LABELS[item.kind]()} meaning={BadgeMeaning.LABEL} />
+            <Badge
+              text={IGNORED_KIND_LABELS[item.kind]()}
+              meaning={IGNORED_KIND_MEANINGS[item.kind]}
+            />
           {/if}
           {#if alsoPriority(item)}
             <Badge

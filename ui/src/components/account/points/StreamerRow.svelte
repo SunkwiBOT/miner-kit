@@ -180,7 +180,7 @@
           {#if support}<SupportBadge />{/if}
           {#if isSynced(account, streamer.login)}<Badge
               text={t.follow_sync_badge()}
-              meaning={BadgeMeaning.LABEL}
+              meaning={BadgeMeaning.REASON}
               icon={IconName.HEART_FILLED}
               hint={t.follow_sync_badge_hint()}
             />{/if}

@@ -15,6 +15,10 @@ import type { ChannelsLookupResponseType } from "../bindings/ChannelsLookupRespo
 import type { CloseAction } from "../bindings/CloseAction";
 import type { CommandType } from "../bindings/CommandType";
 import type { FollowsResponseType } from "../bindings/FollowsResponseType";
+import type { BetsExportQueryType } from "../bindings/BetsExportQueryType";
+import type { BetsExportResponseType } from "../bindings/BetsExportResponseType";
+import type { StrategyHistoryQueryType } from "../bindings/StrategyHistoryQueryType";
+import type { StrategyHistoryResponseType } from "../bindings/StrategyHistoryResponseType";
 import type { HistoryPredictionsQueryType } from "../bindings/HistoryPredictionsQueryType";
 import type { HistoryPredictionsResponseType } from "../bindings/HistoryPredictionsResponseType";
 import type { HistoryQueryType } from "../bindings/HistoryQueryType";
@@ -24,6 +28,12 @@ import type { HistoryStatsResponseType } from "../bindings/HistoryStatsResponseT
 import type { HistoryCurveQueryType } from "../bindings/HistoryCurveQueryType";
 import type { HistoryCurveResponseType } from "../bindings/HistoryCurveResponseType";
 import type { AccountSettingsPatchType } from "../bindings/AccountSettingsPatchType";
+import type { AccountSettingsType } from "../bindings/AccountSettingsType";
+import type { AccountsFileOpeningType } from "../bindings/AccountsFileOpeningType";
+import type { ExportAccountsRequestType } from "../bindings/ExportAccountsRequestType";
+import type { ExportAccountsResponseType } from "../bindings/ExportAccountsResponseType";
+import type { ImportAccountsRequestType } from "../bindings/ImportAccountsRequestType";
+import type { OpenAccountsFileRequestType } from "../bindings/OpenAccountsFileRequestType";
 import type { CheckPastedTokenResponseType } from "../bindings/CheckPastedTokenResponseType";
 import type { ImportTokensResponseType } from "../bindings/ImportTokensResponseType";
 import type { KeepAwakeStatusType } from "../bindings/KeepAwakeStatusType";
@@ -86,6 +96,13 @@ export type ExportPredictionsResultType = {
   truncated: boolean;
 };
 
+// ! Hand mirror of `commands::ExportBetsResult` (src-tauri/src/commands.rs): no binding there.
+export type ExportBetsResultType = {
+  path: string;
+  bets: number;
+  truncated: boolean;
+};
+
 // ! The kit's commands, then the app's own (`platform/api.ts`).
 export type TauriCommandsType = PlatformTauriCommandsType & {
   [TauriCommand.SNAPSHOT]: { args: undefined; result: SnapshotResponseType };
@@ -103,6 +120,23 @@ export type TauriCommandsType = PlatformTauriCommandsType & {
   };
   [TauriCommand.IMPORT_TOKENS]: {
     args: { tokens: string[]; settings: AccountSettingsPatchType; applyExistingSettings: boolean };
+    result: ImportTokensResponseType;
+  };
+  // ! In a browser only: the desktop app writes the file itself (`SAVE_ACCOUNTS_FILE`).
+  [TauriCommand.EXPORT_ACCOUNTS]: {
+    args: { request: ExportAccountsRequestType };
+    result: ExportAccountsResponseType;
+  };
+  [TauriCommand.SAVE_ACCOUNTS_FILE]: {
+    args: { request: ExportAccountsRequestType };
+    result: string | null;
+  };
+  [TauriCommand.OPEN_ACCOUNTS_FILE]: {
+    args: { request: OpenAccountsFileRequestType };
+    result: AccountsFileOpeningType<AccountSettingsType>;
+  };
+  [TauriCommand.IMPORT_ACCOUNTS]: {
+    args: { request: ImportAccountsRequestType<AccountSettingsType> };
     result: ImportTokensResponseType;
   };
   [TauriCommand.LOOKUP_CHANNEL]: { args: { login: string }; result: ChannelResponseType };
@@ -144,6 +178,14 @@ export type TauriCommandsType = PlatformTauriCommandsType & {
   [TauriCommand.HISTORY_CURVE]: {
     args: { query: HistoryCurveQueryType };
     result: HistoryCurveResponseType;
+  };
+  [TauriCommand.STRATEGY_HISTORY]: {
+    args: { query: StrategyHistoryQueryType };
+    result: StrategyHistoryResponseType;
+  };
+  [TauriCommand.BETS_EXPORT]: {
+    args: { query: BetsExportQueryType };
+    result: BetsExportResponseType;
   };
   [TauriCommand.PREDICTIONS_EXPORT]: {
     args: { query: PredictionExportQueryType };
@@ -202,6 +244,10 @@ export type TauriCommandsType = PlatformTauriCommandsType & {
     result: string | null;
   };
   [TauriCommand.SAVE_ACCOUNT_SETTINGS_FILE]: { args: { content: string }; result: string | null };
+  [TauriCommand.EXPORT_BETS_FILE]: {
+    args: { query: BetsExportQueryType };
+    result: ExportBetsResultType | null;
+  };
   [TauriCommand.EXPORT_PREDICTIONS_FILE]: {
     args: { query: PredictionExportQueryType };
     result: ExportPredictionsResultType | null;

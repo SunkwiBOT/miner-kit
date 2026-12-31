@@ -272,14 +272,14 @@ export const queueStateView = (
 
 export const queueReasonView = (reason: QueueReason): CampaignStateViewType => ({
   text: QUEUE_REASON_LABELS[reason](),
-  meaning: BadgeMeaning.LABEL,
+  meaning: BadgeMeaning.REASON,
   icon: QUEUE_REASON_ICONS[reason],
   hint: QUEUE_REASON_HINTS[reason](),
 });
 
 export const followedChannelView = (): CampaignStateViewType => ({
   text: t.channel_points_reason_followed(),
-  meaning: BadgeMeaning.LABEL,
+  meaning: BadgeMeaning.REASON,
   icon: IconName.HEART_FILLED,
   hint: t.queue_followed_channel_hint(),
 });

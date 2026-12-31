@@ -24,7 +24,7 @@ export const asStreamer = (options: FollowSyncOptionsType): StreamerSettingsType
   login: "",
   enabled: true,
   milestones: [],
-  virtual_strategies: [],
+  record_predictions: true,
 });
 
 export const asOptions = (streamer: StreamerSettingsType): FollowSyncOptionsType => {
@@ -33,23 +33,9 @@ export const asOptions = (streamer: StreamerSettingsType): FollowSyncOptionsType
   delete options.login;
   delete options.enabled;
   delete options.milestones;
-  delete options.virtual_strategies;
+  delete options.record_predictions;
 
   return options as FollowSyncOptionsType;
-};
-
-const copyMembers = <T extends object>(from: T, to: T, keep: (key: string) => boolean): void => {
-  for (const key of new Set([...Object.keys(from), ...Object.keys(to)]) as Set<keyof T & string>) {
-    if (keep(key)) {
-      continue;
-    }
-
-    if (from[key] === undefined) {
-      delete to[key];
-    } else {
-      to[key] = from[key];
-    }
-  }
 };
 
 // ! The synced channels take them at once, as the miner gives them: a page sending the former ones
@@ -70,13 +56,12 @@ export const setFollowOptions = (
       continue;
     }
 
-    const { predictions, ...others } = structuredClone(options);
-
     Object.assign(
       streamer,
-      Object.fromEntries(Object.entries(others).filter(([key]) => !kept.has(key))),
+      Object.fromEntries(
+        Object.entries(structuredClone(options)).filter(([key]) => !kept.has(key)),
+      ),
     );
-    copyMembers(predictions, streamer.predictions, (key) => kept.has(`predictions.${key}`));
   }
 };
 

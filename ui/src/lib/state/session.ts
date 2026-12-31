@@ -41,6 +41,8 @@ import {
   startActivityTimer,
 } from "./activity.svelte";
 import { app } from "./app.svelte";
+import { editsWaiting } from "./edits.svelte";
+import { callAttention } from "./leaving.svelte";
 import { overlay } from "./overlay.svelte";
 import { keepPendingPreferences, preferencesPending, showPreferences } from "./preferences.svelte";
 import { followSnapshotAccounts, followViewMemory, startRouting } from "./router";
@@ -72,8 +74,12 @@ let heldTimer: ReturnType<typeof setTimeout> | undefined;
 let pushedAt = 0;
 let unsubscribe: UnsubscribeType | null = null;
 
+// ! Something not saved, on the page shown or kept on an account's: gone with the dashboard.
+export const unsavedChanges = (): boolean =>
+  overlay.unsaved || editsWaiting(app.snapshot?.accounts ?? []);
+
 const busy = (): boolean =>
-  overlay.unsaved ||
+  unsavedChanges() ||
   settingsPending() ||
   preferencesPending() ||
   document.querySelector('[role="dialog"]') !== null;
@@ -227,6 +233,7 @@ export const sessionEnded = (): void => {
   app.liveEvents = [];
   app.statsCurveTarget = null;
   app.loginDialog = false;
+  app.importDialog = false;
   app.accountDialog = false;
   app.feedbackDialog = false;
   closeSheets();
@@ -453,6 +460,14 @@ export const openDashboard = async (): Promise<void> => {
   }
 };
 
+// ! The browser asks its own question before the tab closes, or loads another page.
+const askBeforeUnload = (event: BeforeUnloadEvent): void => {
+  if (unsavedChanges()) {
+    event.preventDefault();
+    callAttention();
+  }
+};
+
 export const start = async (): Promise<void> => {
   app.startupProblem = await fetchStartupProblem();
 
@@ -461,6 +476,7 @@ export const start = async (): Promise<void> => {
   }
 
   startRouting();
+  window.addEventListener("beforeunload", askBeforeUnload);
 
   try {
     await onCloseRequested(() => {

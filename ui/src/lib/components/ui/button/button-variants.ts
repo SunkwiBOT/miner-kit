@@ -29,6 +29,7 @@ export const buttonVariants = tv({
       secondary: `bg-secondary text-secondary-foreground ${TEXT_TINTS} ${EXPANDED}`,
       ghost: `not-disabled:not-aria-disabled:hover:text-foreground aria-expanded:text-foreground ${TEXT_TINTS} ${EXPANDED}`,
       destructive: `bg-destructive/10 text-destructive-foreground ${DANGER_TINTS}`,
+      "destructive-outline": `bg-clip-padding border-destructive/60 bg-background text-destructive-foreground dark:bg-(--button-ground,color-mix(in_oklab,var(--input)_30%,transparent)) ${DANGER_TINTS}`,
       "destructive-ghost": `text-destructive-foreground ${DANGER_TINTS}`,
       link: "text-primary underline-offset-4 not-disabled:not-aria-disabled:hover:underline not-disabled:not-aria-disabled:active:underline not-disabled:not-aria-disabled:active:decoration-2",
     },

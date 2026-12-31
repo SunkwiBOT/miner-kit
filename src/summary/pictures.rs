@@ -29,7 +29,11 @@ pub(super) struct Images {
 }
 
 pub(super) async fn read<K: RequestKind>(cache: Option<&ImageCache<K>>, day: &Day) -> Images {
-    let rewards = join_all(day.rewards.iter().map(|url| fetched(cache, url.as_deref())));
+    let rewards = join_all(
+        day.rewards
+            .iter()
+            .map(|picture| fetched(cache, picture.as_deref())),
+    );
     let attention = join_all(day.attention.iter().map(|item| portrait(cache, &item.of)));
     let (rewards, attention) = tokio::join!(rewards, attention);
 
@@ -54,9 +58,13 @@ async fn fetched<K: RequestKind>(cache: Option<&ImageCache<K>>, url: Option<&str
     .ok()
     .flatten()?;
 
+    drawn(bytes).await
+}
+
+async fn drawn(bytes: impl AsRef<[u8]> + Send + 'static) -> Image {
     let _turn = DRAWING.acquire().await.ok()?;
 
-    tokio::task::spawn_blocking(move || embedded(&bytes))
+    tokio::task::spawn_blocking(move || embedded(bytes.as_ref()))
         .await
         .ok()
         .flatten()

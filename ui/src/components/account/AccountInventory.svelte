@@ -151,7 +151,13 @@
     onopen={openCampaign}
   />
 {:else if tab === InventoryTab.WAITING_LINK}
-  <InventoryWaitingLinkTab {account} {waitingLink} onopen={openCampaign} />
+  <InventoryWaitingLinkTab
+    {account}
+    {waitingLink}
+    {claiming}
+    onclaim={claim}
+    onopen={openCampaign}
+  />
 {:else}
   <InventoryClaimedTab {account} {claimed} onopen={openCampaign} />
 {/if}

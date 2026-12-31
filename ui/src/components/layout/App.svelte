@@ -22,7 +22,9 @@
   import AccountPoints from "../account/AccountPoints.svelte";
   import AccountSettings from "../account/AccountSettings.svelte";
   import ApplyToAccountsDialog from "../accounts/ApplyToAccountsDialog.svelte";
+  import RealBetsDialog from "../accounts/RealBetsDialog.svelte";
   import LoginDialog from "../accounts/LoginDialog.svelte";
+  import SettingsImportDialog from "../home/SettingsImportDialog.svelte";
   import AccountBanner from "../site-account/AccountBanner.svelte";
   import AccountSignInDialog from "../site-account/AccountSignInDialog.svelte";
   import SignedInToast from "../site-account/SignedInToast.svelte";
@@ -112,6 +114,7 @@
     if (dashboardLocked || vaultLocked) {
       closeBulk();
       app.loginDialog = false;
+      app.importDialog = false;
       app.accountDialog = false;
       app.feedbackDialog = false;
       closeSheets();
@@ -251,7 +254,14 @@
     <AccountSignInDialog />
     <SignedInToast />
     <LoginDialog />
+    <SettingsImportDialog
+      open={app.importDialog}
+      accounts={app.snapshot?.accounts ?? []}
+      chosen={false}
+      onclose={() => (app.importDialog = false)}
+    />
     <ApplyToAccountsDialog />
+    <RealBetsDialog />
     <StarPromptDialog />
     <WhatsNewDialog />
     <SheetHost />

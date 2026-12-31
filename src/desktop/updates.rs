@@ -9,12 +9,12 @@ use std::process::Command;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use base64::Engine;
 use serde::Serialize;
 use tauri::utils::config::BundleType;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
-use tauri_plugin_updater::{Update, Updater, UpdaterExt};
+use tauri_plugin_updater::{Update, UpdaterBuilder, UpdaterExt};
 
+use super::update_keys::{decode_text, named_key};
 use super::DesktopState;
 use crate::install::InstallKind;
 use crate::requests::{
@@ -68,6 +68,8 @@ pub trait UpdaterApp: DesktopState {
     type Error: Send + 'static;
 
     const REPOSITORY_URL: &'static str;
+    // ! Public half, written like the `pubkey` of `tauri.conf.json`.
+    const SPARE_PUBKEY: &'static str;
     const CHECK: Self::Kind;
     const DOWNLOAD: Self::Kind;
 
@@ -121,6 +123,7 @@ pub struct PendingUpdate(Mutex<Option<DownloadedUpdate>>);
 
 struct DownloadedUpdate {
     update: Update,
+    pubkey: String,
     bytes: Vec<u8>,
 }
 
@@ -276,7 +279,7 @@ pub fn cleanup_stale_backup() {
     }
 }
 
-fn updater<S: UpdaterApp, R: Runtime>(app: &AppHandle<R>) -> Result<Updater, S::Error> {
+fn updater<S: UpdaterApp, R: Runtime>(app: &AppHandle<R>) -> UpdaterBuilder {
     let handle = app.clone();
 
     let mut builder = app
@@ -293,10 +296,12 @@ fn updater<S: UpdaterApp, R: Runtime>(app: &AppHandle<R>) -> Result<Updater, S::
     if portable() {
         builder = builder.target(portable_target());
     }
-    builder.build().map_err(|error| {
-        tracing::warn!("the updater is unavailable: {error}");
-        S::refused(Refusal::NotSupported)
-    })
+    builder
+}
+
+fn unavailable<S: UpdaterApp>(error: tauri_plugin_updater::Error) -> S::Error {
+    tracing::warn!("the updater is unavailable: {error}");
+    S::refused(Refusal::NotSupported)
 }
 
 fn recorded<S: UpdaterApp, R: Runtime>(
@@ -336,7 +341,7 @@ fn portable_update_error(error: &tauri_plugin_updater::Error) -> Refusal {
 async fn find_update<S: UpdaterApp, R: Runtime>(
     app: &AppHandle<R>,
 ) -> Result<Option<Update>, S::Error> {
-    let updater = updater::<S, R>(app)?;
+    let updater = updater::<S, R>(app).build().map_err(unavailable::<S>)?;
     let request = recorded::<S, R>(
         app,
         S::CHECK,
@@ -480,6 +485,29 @@ fn signature_refused(error: &tauri_plugin_updater::Error) -> bool {
     )
 }
 
+fn accepted_key<S: UpdaterApp, R: Runtime>(app: &AppHandle<R>, signature: &str) -> Option<String> {
+    let usual = updater_pubkey(app)?;
+
+    named_key(signature, [&usual, S::SPARE_PUBKEY]).map(str::to_owned)
+}
+
+fn checked_with<S: UpdaterApp, R: Runtime>(
+    app: &AppHandle<R>,
+    update: &Update,
+    pubkey: &str,
+) -> Result<Update, S::Error> {
+    updater::<S, R>(app)
+        .pubkey(pubkey)
+        .build()
+        .map_err(unavailable::<S>)?
+        .restore_update(update.raw_json.clone())
+        .map_err(|error| {
+            tracing::warn!("the update found cannot be read again: {error}");
+            S::refused(portable_update_error(&error))
+        })?
+        .ok_or_else(|| S::refused(Refusal::NotFound))
+}
+
 pub async fn download_update<S: UpdaterApp, R: Runtime>(
     app: &AppHandle<R>,
     found: &FoundUpdate,
@@ -492,6 +520,11 @@ pub async fn download_update<S: UpdaterApp, R: Runtime>(
         .map(|found| (found.update.clone(), found.info.clone()))
         .ok_or_else(|| S::refused(Refusal::NotFound))?;
     let version = update.version.clone();
+    let pubkey = accepted_key::<S, R>(app, &update.signature).ok_or_else(|| {
+        tracing::error!("version {version} is signed with none of this app's keys");
+        S::refused(Refusal::SignatureRefused)
+    })?;
+    let update = checked_with::<S, R>(app, &update, &pubkey)?;
 
     tracing::info!("downloading version {version}");
 
@@ -536,7 +569,11 @@ pub async fn download_update<S: UpdaterApp, R: Runtime>(
         S::refused(Refusal::Network)
     })?;
 
-    *crate::sync::locked(&pending.0) = Some(DownloadedUpdate { update, bytes });
+    *crate::sync::locked(&pending.0) = Some(DownloadedUpdate {
+        update,
+        pubkey,
+        bytes,
+    });
 
     Ok(info)
 }
@@ -561,8 +598,6 @@ pub async fn apply_update<S: UpdaterApp, R: Runtime>(
 
     tracing::info!("installing version {version}");
 
-    let app_for_install = app.clone();
-
     // ! Off the async workers: the Windows hook above blocks on stopping the
     // accounts, which an async worker thread is not allowed to do; the portable
     // swap and its self-test launch a child process and wait on it the same way.
@@ -573,10 +608,10 @@ pub async fn apply_update<S: UpdaterApp, R: Runtime>(
                 Refusal::InstallFailed
             })?;
             install_portable_update(
-                &app_for_install,
                 &exe_path,
                 &downloaded.bytes,
                 &downloaded.update.signature,
+                &downloaded.pubkey,
             )
         })
         .await
@@ -641,21 +676,14 @@ fn updater_pubkey<R: Runtime>(app: &AppHandle<R>) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn decode_minisign_text(value: &str) -> Option<String> {
-    let decoded = base64::engine::general_purpose::STANDARD
-        .decode(value)
-        .ok()?;
-    String::from_utf8(decoded).ok()
-}
-
-// ! Re-checks the already-downloaded bytes against the app's own updater public key right
+// ! Re-checks the already-downloaded bytes against the key the download was checked with, right
 // before they replace the running executable. `Update::download` already verified the same
 // signature once; this is the last gate before an action this process cannot undo on itself.
 fn verify_minisign(data: &[u8], signature_b64: &str, pubkey_b64: &str) -> bool {
-    let Some(pubkey_text) = decode_minisign_text(pubkey_b64) else {
+    let Some(pubkey_text) = decode_text(pubkey_b64) else {
         return false;
     };
-    let Some(signature_text) = decode_minisign_text(signature_b64) else {
+    let Some(signature_text) = decode_text(signature_b64) else {
         return false;
     };
     let Ok(public_key) = minisign_verify::PublicKey::decode(&pubkey_text) else {
@@ -741,14 +769,13 @@ fn verify_exe_starts(exe_path: &Path) -> bool {
 // swapped in directly instead of going through `Update::install`. The previous exe is kept at
 // its `.update-old` name as the rollback copy: there is nothing to restore it from if the signature check
 // below fails, since that happens before the exe on disk is touched at all.
-fn install_portable_update<R: Runtime>(
-    app: &AppHandle<R>,
+fn install_portable_update(
     exe_path: &Path,
     bytes: &[u8],
     signature: &str,
+    pubkey: &str,
 ) -> Result<(), Refusal> {
-    let pubkey = updater_pubkey(app).ok_or(Refusal::InstallFailed)?;
-    if !verify_minisign(bytes, signature, &pubkey) {
+    if !verify_minisign(bytes, signature, pubkey) {
         tracing::error!("the portable update does not match its signature");
         return Err(Refusal::SignatureRefused);
     }

@@ -20,8 +20,19 @@ import { JournalEntryKind, JournalExportView, REPORT_LEVEL_WIDTH } from "./journ
 
 export type JournalRequestType = RequestEntryType<RequestKind>;
 
+// ! One entry standing for `count` alike, from its own `at` to `until`: the requests the core groups,
+// the lines and events `groupRepeats` does.
+// `partial`: older ones may be on pages not read yet.
+export type RepeatType = { count: number; until: string; partial?: boolean };
+
 // ! `ms` orders the list: a group of requests sits where its last one fell, `at` is when it began.
-export type JournalEntryType = { key: string; at: string; ms: number; level: LogLevel } & (
+export type JournalEntryType = {
+  key: string;
+  at: string;
+  ms: number;
+  level: LogLevel;
+  repeat?: RepeatType;
+} & (
   | {
       kind: JournalEntryKind.EVENT;
       event: MinerEventType;
@@ -106,8 +117,91 @@ export const requestEntry = (request: JournalRequestType): JournalEntryType => (
   at: request.at,
   ms: Date.parse(request.group?.until ?? request.at),
   level: requestLevel(request),
+  ...(request.group && { repeat: { count: request.group.count, until: request.group.until } }),
   request,
 });
+
+// ! What an entry says, for those told once with a count when they follow each other: a log line, and
+// of the events the alarming ones alone. Null for one always told on its own.
+const said = (
+  entry: JournalEntryType,
+  eventText: JournalReportType["eventText"],
+): string | null => {
+  switch (entry.kind) {
+    case JournalEntryKind.LINE:
+      return JSON.stringify([entry.level, entry.line.target, entry.line.text]);
+    case JournalEntryKind.EVENT:
+      return entry.level === LogLevel.INFO || entry.prediction
+        ? null
+        : JSON.stringify([entry.event.kind, eventText(entry.event)]);
+    case JournalEntryKind.REQUEST:
+      return null;
+  }
+};
+
+const accountOf = (entry: JournalEntryType): string => {
+  switch (entry.kind) {
+    case JournalEntryKind.LINE:
+      return entry.line.account ?? "";
+    case JournalEntryKind.EVENT:
+      return entry.event.account_id;
+    case JournalEntryKind.REQUEST:
+      return entry.request.account_id ?? "";
+  }
+};
+
+// ! `moreToRead`: a source has older pages, where the oldest group of each account may go on.
+//
+// The entries of one account that say the same one after the other, whatever the other accounts and
+// its requests say meanwhile, become one: where the last one was, from the first one's time. Newest
+// first, before and after. Its key is the first one's, which the next repeat leaves as it is.
+export const groupRepeats = (
+  entries: JournalEntryType[],
+  eventText: JournalReportType["eventText"],
+  moreToRead: boolean,
+): JournalEntryType[] => {
+  const grouped: JournalEntryType[] = [];
+  const last = new Map<string, { index: number; text: string | null }>();
+
+  for (const entry of entries) {
+    if (entry.kind === JournalEntryKind.REQUEST) {
+      grouped.push(entry);
+      continue;
+    }
+
+    const account = accountOf(entry);
+    const text = said(entry, eventText);
+    const newer = last.get(account);
+    const shown = newer && grouped[newer.index];
+
+    if (shown && text !== null && newer.text === text) {
+      grouped[newer.index] = {
+        ...shown,
+        key: entry.key,
+        at: entry.at,
+        repeat: {
+          count: (shown.repeat?.count ?? 1) + 1,
+          until: shown.repeat?.until ?? shown.at,
+        },
+      };
+    } else {
+      last.set(account, { index: grouped.length, text });
+      grouped.push(entry);
+    }
+  }
+
+  if (moreToRead) {
+    for (const { index } of last.values()) {
+      const { repeat, ...entry } = grouped[index];
+
+      if (repeat) {
+        grouped[index] = { ...entry, repeat: { ...repeat, partial: true } };
+      }
+    }
+  }
+
+  return grouped;
+};
 
 // ! A source with older pages still unread may hold entries between any two already read: the
 // list stops at the newest of those sources' oldest entries, the rest showing once they are read.
@@ -173,6 +267,16 @@ export const withoutToldSkips = (entries: JournalEntryType[]): JournalEntryType[
       });
 };
 
+const REPORT_DAY_LENGTH = "2026-01-01".length;
+
+const repeatText = (at: string, { count, until, partial }: RepeatType, zone: string): string => {
+  const end = formatReportTime(until, zone);
+  const sameDay =
+    end.slice(0, REPORT_DAY_LENGTH) === formatReportTime(at, zone).slice(0, REPORT_DAY_LENGTH);
+
+  return `×${count}${partial ? "+" : ""} until ${sameDay ? formatReportClock(until, zone) : end}`;
+};
+
 const requestText = (request: JournalRequestType, zone: string): string => {
   const parts: string[] = [request.kind];
 
@@ -197,7 +301,7 @@ const requestText = (request: JournalRequestType, zone: string): string => {
   }
 
   const timing = request.group
-    ? `×${request.group.count} until ${formatReportClock(request.group.until, zone)}, mean ${request.duration_ms} ms, max ${request.group.max_ms} ms`
+    ? `${repeatText(request.at, request.group, zone)}, mean ${request.duration_ms} ms, max ${request.group.max_ms} ms`
     : `${request.duration_ms} ms`;
 
   return `${parts.join(" ")} ${timing}`;
@@ -215,11 +319,16 @@ const entryText = (
   entry: JournalEntryType,
   { accounts, zone, eventText }: JournalReportType,
 ): { login: string | undefined; text: string } => {
+  const repeated = entry.repeat ? ` ${repeatText(entry.at, entry.repeat, zone)}` : "";
+
   switch (entry.kind) {
     case JournalEntryKind.EVENT:
-      return { login: entry.event.account_login, text: eventText(entry.event, entry.prediction) };
+      return {
+        login: entry.event.account_login,
+        text: `${eventText(entry.event, entry.prediction)}${repeated}`,
+      };
     case JournalEntryKind.LINE:
-      return { login: entry.line.account, text: entry.line.text };
+      return { login: entry.line.account, text: `${entry.line.text}${repeated}` };
     case JournalEntryKind.REQUEST:
       return {
         login: accounts.find((account) => account.id === entry.request.account_id)?.login,
@@ -279,6 +388,8 @@ export type JournalEventRecordType = {
   categoryId: string | null;
   categorySlug: string | null;
   categoryName: string | null;
+  count: number;
+  until: string | null;
 };
 
 export type JournalTechnicalRecordType = {
@@ -289,6 +400,9 @@ export type JournalTechnicalRecordType = {
   source: typeof LOG_SOURCE | RequestKind;
   sourceLabel: string;
   line: string;
+  // ! How many alike the row stands for, and when the last one was.
+  count: number;
+  until: string | null;
   // ! JSON only: the log line or the request as the miner keeps it.
   raw: LogLineType | JournalRequestType;
 };
@@ -306,24 +420,29 @@ export type JournalExportType =
   | { view: JournalExportView.EVENTS; records: JournalEventRecordType[] }
   | { view: JournalExportView.TECHNICAL; records: JournalTechnicalRecordType[] };
 
+const repeatFields = ({ repeat }: JournalEntryType): { count: number; until: string | null } => ({
+  count: repeat?.count ?? 1,
+  until: repeat?.until ?? null,
+});
+
 const eventRecord = (
   entry: Extract<JournalEntryType, { kind: JournalEntryKind.EVENT }>,
   context: JournalExportContextType,
 ): JournalEventRecordType => {
   const { event } = entry;
-  const { text } = entryText(entry, context);
   const owner = ownerOf(context.accounts, event.account_id, event.account_login);
 
   return {
     id: entry.prediction?.id ?? event.id,
-    date: event.at,
+    date: entry.at,
     accountId: event.account_id,
     accountLogin: owner?.login ?? event.account_login,
     accountDisplayName: owner?.display_name ?? event.context.account_name ?? null,
     accountNickname: owner?.nickname ?? null,
     type: event.category,
     event: event.kind,
-    eventText: text,
+    eventText: context.eventText(event, entry.prediction),
+    ...repeatFields(entry),
     channelLogin: event.context.channel ?? null,
     ...context.eventPlace(event),
   };
@@ -346,6 +465,7 @@ const technicalRecord = (
     source: entry.kind === JournalEntryKind.LINE ? LOG_SOURCE : entry.request.kind,
     sourceLabel: context.sourceLabel(entry),
     line: text,
+    ...repeatFields(entry),
     raw: entry.kind === JournalEntryKind.LINE ? entry.line : entry.request,
   };
 };
@@ -386,6 +506,8 @@ const EVENT_CSV_FIELDS = [
   "categoryName",
   // ! Last: a sheet that reads the columns by place keeps them.
   "accountNickname",
+  "count",
+  "until",
 ] as const satisfies readonly (keyof JournalEventRecordType)[];
 
 const TECHNICAL_CSV_FIELDS = [
@@ -396,6 +518,8 @@ const TECHNICAL_CSV_FIELDS = [
   "source",
   "sourceLabel",
   "line",
+  "count",
+  "until",
 ] as const satisfies readonly (keyof JournalTechnicalRecordType)[];
 
 const cell = (value: string | number | null): string => (value === null ? "" : String(value));

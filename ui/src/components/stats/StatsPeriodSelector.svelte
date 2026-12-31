@@ -4,7 +4,7 @@
   import { strong } from "../../lib/text.utils";
   import { RETENTION_LABELS } from "../settings/settings.constants";
   import Segmented from "../ui/Segmented.svelte";
-  import { STATS_PERIODS } from "./stats.constants";
+  import { STATS_PERIOD_LABELS, STATS_PERIODS } from "./stats.constants";
   import type { StatsPeriodDaysType } from "./stats.types";
 
   type StatsPeriodSelectorPropsType = {
@@ -16,19 +16,13 @@
 
   let { value, retention, retentionDays, onchange }: StatsPeriodSelectorPropsType = $props();
 
-  const PERIOD_LABELS: Record<StatsPeriodDaysType, () => string> = {
-    7: () => t.stats_period_7(),
-    30: () => t.stats_period_30(),
-    90: () => t.stats_period_90(),
-  };
-
   // ! A period beyond retention stays selectable while it is already the
   // active one, so shrinking the retention never leaves the tab bar with no
   // active tab.
   const options = $derived(
     STATS_PERIODS.map((period) => ({
       value: String(period),
-      label: PERIOD_LABELS[period](),
+      label: STATS_PERIOD_LABELS[period](),
       disabled: retentionDays !== null && period > retentionDays && period !== value,
       tip: t.stats_period_disabled_retention({
         retention: strong(RETENTION_LABELS[retention]()),

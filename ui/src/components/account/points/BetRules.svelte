@@ -28,12 +28,10 @@
   type BetRulesPropsType = {
     id: string;
     rules: BetRuleType[];
-    // ! Channels edited together hold different tables: said here, none of them shown.
-    mark?: string;
     onchange: (rules: BetRuleType[]) => void;
   };
 
-  let { id, rules, mark, onchange }: BetRulesPropsType = $props();
+  let { id, rules, onchange }: BetRulesPropsType = $props();
 
   const limits = $derived(coreLimits());
   const stakeMin = $derived(limits.bet_rule_stake_min_tenths / 10);
@@ -155,7 +153,7 @@
   <div class="flex flex-col gap-0.5">
     <h4 class="text-sm font-medium">{t.bet_rules_title()}</h4>
     <p class="text-hint text-muted-foreground">
-      {mark ?? (rules.length === 0 ? t.bet_rules_empty() : t.bet_rules_hint())}
+      {rules.length === 0 ? t.bet_rules_empty() : t.bet_rules_hint()}
     </p>
     <p class="text-hint text-muted-foreground">{t.bet_rules_sides()}</p>
   </div>

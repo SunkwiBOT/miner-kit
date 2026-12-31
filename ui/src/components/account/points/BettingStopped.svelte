@@ -6,14 +6,22 @@
   import { run } from "../../../lib/state/session";
   import { ToastKind } from "../../../lib/state/state.constants";
   import { toast } from "../../../lib/state/toasts";
+  import { personMarker, type TextPersonType } from "../../../lib/text.utils";
   import ActionButton from "../../ui/ActionButton.svelte";
   import Notice from "../../ui/Notice.svelte";
   import { ButtonSize, ButtonType, ButtonVariant } from "../../ui/button.constants";
   import { NoticeTone } from "../../ui/ui.constants";
 
-  type BettingStoppedPropsType = { accountId: string; login: string; lost: number; limit: number };
+  type BettingStoppedPropsType = {
+    accountId: string;
+    login: string;
+    lost: number;
+    limit: number | null;
+    // ! Named where the notice does not stand under its channel.
+    channel?: TextPersonType;
+  };
 
-  let { accountId, login, lost, limit }: BettingStoppedPropsType = $props();
+  let { accountId, login, lost, limit, channel }: BettingStoppedPropsType = $props();
 
   let busy = $state(false);
 
@@ -32,7 +40,10 @@
   <Notice
     tone={NoticeTone.WARNING}
     title={t.event_kind_betting_stopped()}
-    text={bettingStoppedText(login, lost, limit)}
+    text={channel
+      ? `${t.common_label({ label: personMarker(0) })} ${bettingStoppedText(login, lost, limit)}`
+      : bettingStoppedText(login, lost, limit)}
+    people={channel ? [channel] : undefined}
   >
     {#snippet actions()}
       <ActionButton

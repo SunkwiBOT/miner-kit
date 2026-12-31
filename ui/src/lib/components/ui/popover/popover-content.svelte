@@ -20,13 +20,13 @@
     portalProps?: WithoutChildrenOrChild<ComponentProps<typeof PopoverPortal>>;
   } = $props();
 
-  // ! A list its search field filters keeps the width it opened at: sized to its longest option,
-  // it would narrow as the options go, and its field would move under the caret.
+  // ! A list its search field filters keeps the width it opened at (`MENU_FIT_WIDTH_CLASSES`): sized to
+  // its longest option, it would narrow as the options go, and its field would move under the caret.
   $effect(() => {
     const content = ref;
 
     if (content?.querySelector("[data-slot=command-input]")) {
-      content.style.width = `${content.offsetWidth}px`;
+      content.style.setProperty("--menu-width", `${content.offsetWidth}px`);
     }
   });
 

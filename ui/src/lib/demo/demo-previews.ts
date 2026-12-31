@@ -109,14 +109,16 @@ const renderedFor = async (
   return load ? ((await load())[key] ?? []) : [];
 };
 
-// ! The export's `summary_key`.
+// ! The export's `summary_key`. It holds no picture of one account's day: the demo shows the day of
+// them all in its place.
 export const demoSummary = async (
   request: SummaryPreviewRequestType,
 ): Promise<NotificationPreviewType> => {
-  const key =
+  const look =
     request.format === SummaryFormat.PICTURE
       ? `SUMMARY|${request.format}|${request.style}`
       : `SUMMARY|${request.format}`;
+  const key = request.virtual_bets ? `${look}|VIRTUAL` : look;
   const preview = (await renderedFor(request.language, key)).at(0)?.previews.at(0);
 
   if (!preview) {

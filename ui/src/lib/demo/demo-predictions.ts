@@ -20,8 +20,18 @@ const UNBET: {
   minutesAgo: number;
   skip?: PredictionSkip;
   canceled?: boolean;
+  awaiting?: boolean;
   sides: [string, number][];
 }[] = [
+  {
+    title: "Is it a win before the break?",
+    minutesAgo: 6,
+    awaiting: true,
+    sides: [
+      ["Yes", 9_800],
+      ["No", 6_450],
+    ],
+  },
   {
     title: "Will we win this round?",
     minutesAgo: 38,
@@ -62,7 +72,9 @@ export const demoHistoryPredictions = (
     .filter((account) => !query.account_ids || query.account_ids.includes(account.id))
     .flatMap((account) =>
       UNBET.flatMap((unbet, index): JournalPredictionType[] => {
-        const channels = account.settings.channel_points.streamers;
+        const channels = account.settings.channel_points.streamers.filter(
+          (streamer) => streamer.record_predictions,
+        );
         const channel = channels.at(index % Math.max(1, channels.length));
 
         return channel
@@ -77,12 +89,13 @@ export const demoHistoryPredictions = (
                 created_at: iso(PREDICTIONS_START - (unbet.minutesAgo + 10) * MINUTE_MS),
                 ended_at: iso(PREDICTIONS_START - unbet.minutesAgo * MINUTE_MS),
                 canceled: unbet.canceled ?? false,
+                awaiting: unbet.awaiting ?? false,
                 skip: unbet.skip,
                 outcomes: unbet.sides.map(([title, points], side) => ({
                   title,
                   points,
                   users: Math.round(points / 180),
-                  winner: !unbet.canceled && side === 1,
+                  winner: !unbet.canceled && !unbet.awaiting && side === 1,
                 })),
               },
             ]

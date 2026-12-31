@@ -33,3 +33,79 @@ bars when scrolling". */
     }
   }
 }
+
+/* ! Some browsers draw a bar only while the content moves (iPhones and iPads, which style none, and
+Firefox): there every box that scrolls gets the same one at rest, drawn at its side or at its bottom
+(`edgeFade` marks the box and says how far it is). The page itself keeps the browser's. Not inherited: a
+scroll restyles the box alone. */
+@property --downward-progress {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --downward-share {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --sideways-progress {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --sideways-share {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+[data-downward],
+[data-sideways] {
+  --bar-thumb: linear-gradient(var(--muted-foreground), var(--muted-foreground));
+  --bar-track: linear-gradient(var(--border), var(--border));
+  background-image: var(--bar-thumb), var(--bar-track);
+  background-repeat: no-repeat;
+}
+
+[data-downward],
+[data-bar-room] {
+  padding-inline-end: max(14px, var(--downward-padding, 0px)) !important;
+}
+
+[data-downward] {
+  --downward-bar: 10px;
+  background-position:
+    calc(100% - 2px) calc(var(--downward-progress) * 100%),
+    100% 0;
+  background-size:
+    6px max(24px, calc(var(--downward-share) * 100%)),
+    10px 100%;
+}
+
+[data-sideways] {
+  --sideways-bar: 10px;
+  padding-block-end: 14px !important;
+  background-position:
+    calc(var(--sideways-progress) * 100%) calc(100% - 2px),
+    0 100%;
+  background-size:
+    max(24px, calc(var(--sideways-share) * 100%)) 6px,
+    100% 10px;
+}
+
+[data-downward][data-sideways] {
+  background-image: var(--bar-thumb), var(--bar-track), var(--bar-thumb), var(--bar-track);
+  background-position:
+    calc(100% - 2px) calc(var(--downward-progress) * 100%),
+    100% 0,
+    calc(var(--sideways-progress) * 100%) calc(100% - 2px),
+    0 100%;
+  background-size:
+    6px max(24px, calc(var(--downward-share) * 100%)),
+    10px 100%,
+    max(24px, calc(var(--sideways-share) * 100%)) 6px,
+    100% 10px;
+}

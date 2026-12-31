@@ -1,6 +1,6 @@
 import type { AccountSettingsType } from "../bindings/AccountSettingsType";
 import type { StreamerSettingsType } from "../bindings/StreamerSettingsType";
-import type { StreamerOption } from "./accounts.constants";
+import type { StreamerOption } from "../../platform/streamer-options";
 import { moveLike, reorderBy, type PlaceType } from "./changes.utils";
 import { copyOptions } from "./options.utils";
 

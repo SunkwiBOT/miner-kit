@@ -21,7 +21,9 @@ use tokio::sync::Semaphore;
 use crate::chosen_avatar::ChosenAvatar;
 use crate::notifications::format::{Line, Mark, Segment, Style};
 use crate::notifications::{Context, ImageCache, Layout, Notice};
+use crate::predictions::bets::SummaryPick;
 use crate::requests::RequestKind;
+use crate::text::category_slug;
 
 // ! How many rewards the picture shows; the others are counted.
 pub const REWARDS_SHOWN: usize = 4;
@@ -57,6 +59,12 @@ pub struct SummarySettings {
     pub time_zone: String,
     pub format: SummaryFormat,
     pub style: SummaryStyle,
+    // ! A summary for each account, at the same hour, instead of one for them all.
+    pub per_account: bool,
+    // ! The bets of the picked strategies with virtual points, in a part of their own.
+    pub virtual_bets: bool,
+    // ! None for every strategy, those to come included.
+    pub virtual_picks: Option<Vec<SummaryPick>>,
 }
 
 impl Default for SummarySettings {
@@ -67,6 +75,9 @@ impl Default for SummarySettings {
             time_zone: "UTC".to_owned(),
             format: SummaryFormat::default(),
             style: SummaryStyle::default(),
+            per_account: false,
+            virtual_bets: false,
+            virtual_picks: None,
         }
     }
 }
@@ -90,6 +101,9 @@ pub struct SummaryPreviewRequest {
     pub style: SummaryStyle,
     pub language: String,
     pub time_zone: String,
+    pub per_account: bool,
+    pub virtual_bets: bool,
+    pub virtual_picks: Option<Vec<SummaryPick>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -106,6 +120,14 @@ pub struct SummaryTestRequest {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Bets {
+    pub won: u32,
+    pub settled: u32,
+}
+
+// ! What the picked strategies won or lost with virtual points: never in the day's own figures.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VirtualBets {
+    pub net: i64,
     pub won: u32,
     pub settled: u32,
 }
@@ -130,17 +152,66 @@ pub struct Attention {
     pub of: Portrait,
 }
 
+// ! A reward got in the day, and the category it was got for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Claimed {
+    pub category: Option<String>,
+    pub category_slug: Option<String>,
+    // ! Its address on the platform's CDN.
+    pub picture: Option<String>,
+}
+
+impl Claimed {
+    fn of(&self, category: &str) -> bool {
+        let category = category.trim();
+
+        self.category
+            .as_deref()
+            .is_some_and(|name| name.trim().to_lowercase() == category.to_lowercase())
+            || self
+                .category_slug
+                .as_deref()
+                .is_some_and(|slug| !slug.is_empty() && slug == category_slug(category))
+    }
+}
+
+// ! The pictures worth showing: those of the priority categories first, in the order of the
+// accounts' lists (a category of several lists takes its best place), then the latest. `claimed`
+// comes the latest first.
+pub fn rewards_shown(claimed: Vec<Claimed>, priorities: &[Vec<&str>]) -> Vec<Option<String>> {
+    let mut placed: Vec<(usize, Option<String>)> = claimed
+        .into_iter()
+        .map(|claim| {
+            let place = priorities
+                .iter()
+                .filter_map(|list| list.iter().position(|category| claim.of(category)))
+                .min();
+
+            (place.unwrap_or(usize::MAX), claim.picture)
+        })
+        .collect();
+
+    placed.sort_by_key(|(place, _)| *place);
+    placed.truncate(REWARDS_SHOWN);
+    placed.into_iter().map(|(_, picture)| picture).collect()
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Day {
     pub date: Date,
     pub accounts: u32,
+    // ! The one account it is about, named in place of the count: a summary per account.
+    pub account: Option<Portrait>,
     pub points: i64,
     pub minutes: i64,
     pub bets: Bets,
+    // ! None while the part is off: with no bet settled, it says so.
+    pub virtual_bets: Option<VirtualBets>,
     pub drops: u32,
     // ! The text's key: what the platform counts as one, and how many there are.
     pub drops_label: &'static str,
-    // ! The addresses of the drops' pictures, the latest first: `REWARDS_SHOWN` are enough.
+    // ! The addresses of the drops' pictures, in the order of `rewards_shown`; a drawing of the
+    // app's own stands for one without.
     pub rewards: Vec<Option<String>>,
     pub attention: Vec<Attention>,
 }
@@ -148,7 +219,11 @@ pub struct Day {
 impl Day {
     // ! Something happened in it, whatever waits for its user now.
     pub fn earned(&self) -> bool {
-        self.points != 0 || self.minutes != 0 || self.bets.settled != 0 || self.drops != 0
+        self.points != 0
+            || self.minutes != 0
+            || self.bets.settled != 0
+            || self.drops != 0
+            || self.virtual_bets.is_some_and(|bets| bets.settled != 0)
     }
 
     pub fn empty(&self) -> bool {
@@ -200,6 +275,11 @@ struct Told {
     watched_label: String,
     bets: String,
     bets_label: String,
+    virtual_title: String,
+    virtual_note: String,
+    summary_virtual_net: String,
+    virtual_net_label: String,
+    virtual_bets: String,
     drops: String,
     drops_label: String,
     no_drops: String,
@@ -211,33 +291,53 @@ impl Look {
     fn told(&self, day: &Day, language: &str) -> Told {
         let text = |key: &str| (self.text)(language, key, &[]);
         let number = |value: i64| (self.number)(language, value);
-        let sign = if day.points > 0 { "+" } else { "" };
+        let signed = |value: i64| {
+            let sign = if value > 0 { "+" } else { "" };
+
+            format!("{sign}{}", number(value))
+        };
+        let won = |won: u32, settled: u32| {
+            if settled == 0 {
+                return number(0);
+            }
+
+            (self.text)(
+                language,
+                "summary_bets_count",
+                &[
+                    ("won", &number(i64::from(won))),
+                    ("total", &number(i64::from(settled))),
+                ],
+            )
+        };
+        let tried = day.virtual_bets.unwrap_or(VirtualBets {
+            net: 0,
+            won: 0,
+            settled: 0,
+        });
 
         Told {
             title: text("summary_title"),
             date: day::date(language, day.date),
-            accounts: (self.text)(
-                language,
-                "common_accounts_count",
-                &[("accountCount", &number(i64::from(day.accounts)))],
-            ),
-            points: format!("{sign}{}", number(day.points)),
+            accounts: match &day.account {
+                Some(account) => account.name.clone(),
+                None => (self.text)(
+                    language,
+                    "common_accounts_count",
+                    &[("accountCount", &number(i64::from(day.accounts)))],
+                ),
+            },
+            points: signed(day.points),
             points_label: text("stats_tile_points"),
             watched: day::duration(language, day.minutes, self.number),
             watched_label: text("summary_watched"),
-            bets: if day.bets.settled == 0 {
-                number(0)
-            } else {
-                (self.text)(
-                    language,
-                    "summary_bets_count",
-                    &[
-                        ("won", &number(i64::from(day.bets.won))),
-                        ("total", &number(i64::from(day.bets.settled))),
-                    ],
-                )
-            },
+            bets: won(day.bets.won, day.bets.settled),
             bets_label: text("summary_bets"),
+            virtual_title: text("summary_virtual_title"),
+            virtual_note: text("summary_virtual_note"),
+            summary_virtual_net: signed(tried.net),
+            virtual_net_label: text("summary_virtual_net"),
+            virtual_bets: won(tried.won, tried.settled),
             drops: number(i64::from(day.drops)),
             drops_label: text(day.drops_label),
             no_drops: text("summary_no_drops"),
@@ -261,8 +361,7 @@ impl Look {
 // their own way.
 fn line(look: &Look, told: &Told, day: &Day, language: &str) -> Line {
     let bold = || Mark::Style(Style::Bold);
-    let mut segments = vec![Segment::Text(format!("{} · {}", told.date, told.accounts))];
-    let mut figure = |value: &str, label: &str| {
+    let figure = |segments: &mut Vec<Segment>, value: &str, label: &str| {
         let label = (look.text)(language, "common_label", &[("label", label)]);
 
         segments.push(Segment::Text(format!("\n{label} ")));
@@ -270,16 +369,17 @@ fn line(look: &Look, told: &Told, day: &Day, language: &str) -> Line {
         segments.push(Segment::Text(value.to_owned()));
         segments.push(Segment::Close(bold()));
     };
+    let mut segments = vec![Segment::Text(format!("{} · {}", told.date, told.accounts))];
 
-    figure(&told.points, &told.points_label);
-    figure(&told.watched, &told.watched_label);
+    figure(&mut segments, &told.points, &told.points_label);
+    figure(&mut segments, &told.watched, &told.watched_label);
 
     if day.bets.settled > 0 {
-        figure(&told.bets, &told.bets_label);
+        figure(&mut segments, &told.bets, &told.bets_label);
     }
 
     if day.drops > 0 {
-        figure(&told.drops, &told.drops_label);
+        figure(&mut segments, &told.drops, &told.drops_label);
     }
 
     if day.attention.is_empty() {
@@ -296,6 +396,20 @@ fn line(look: &Look, told: &Told, day: &Day, language: &str) -> Line {
                 look.attention(language, item.text, &item.of.name)
             )));
         }
+    }
+
+    if day.virtual_bets.is_some() {
+        segments.push(Segment::Text("\n\n".to_owned()));
+        segments.push(Segment::Open(bold()));
+        segments.push(Segment::Text(told.virtual_title.clone()));
+        segments.push(Segment::Close(bold()));
+        segments.push(Segment::Text(format!(" · {}", told.virtual_note)));
+        figure(
+            &mut segments,
+            &told.summary_virtual_net,
+            &told.virtual_net_label,
+        );
+        figure(&mut segments, &told.virtual_bets, &told.bets_label);
     }
 
     Line(segments)
@@ -340,6 +454,12 @@ pub async fn notice<K: RequestKind>(
             "minutes": day.minutes,
             "bets_won": day.bets.won,
             "bets_settled": day.bets.settled,
+            "account": day.account.as_ref().map(|account| account.login.as_str()),
+            "virtual_bets": day.virtual_bets.map(|bets| json!({
+                "net": bets.net,
+                "won": bets.won,
+                "settled": bets.settled,
+            })),
             "drops": day.drops,
         },
     });
@@ -372,7 +492,7 @@ pub async fn notice<K: RequestKind>(
 async fn picture<K: RequestKind>(
     look: &'static Look,
     images: Option<&ImageCache<K>>,
-    told: Told,
+    mut told: Told,
     mut day: Day,
     style: SummaryStyle,
     language: &'static str,
@@ -390,6 +510,10 @@ async fn picture<K: RequestKind>(
         None,
     );
     day.attention.truncate(ATTENTION_SHOWN);
+
+    if let Some(account) = &day.account {
+        told.accounts = lettering::legible(&account.name).unwrap_or_else(|| account.login.clone());
+    }
 
     let images = pictures::read(images, &day).await;
     let _turn = DRAWING.acquire().await.ok()?;

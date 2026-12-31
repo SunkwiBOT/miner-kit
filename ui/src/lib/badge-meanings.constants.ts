@@ -21,6 +21,10 @@ export enum BadgeMeaning {
   ADMIN = "ADMIN",
   // ! A paid offer: a subscription to the channel.
   PREMIUM = "PREMIUM",
+  // ! The choice we advise.
+  RECOMMENDED = "RECOMMENDED",
+  // ! Why something was chosen, or who chose it: a rule, a follow, the list's order.
+  REASON = "REASON",
   // ! A feature still in beta.
   BETA = "BETA",
   // ! New since the last visit, or new to do: a reward ready to claim.
@@ -78,6 +82,8 @@ export const BADGE_MEANING_VARIANTS: Readonly<Record<BadgeMeaning, BadgeVariant>
   [BadgeMeaning.CHANGED]: BadgeVariant.INFO,
   [BadgeMeaning.ADMIN]: BadgeVariant.INFO,
   [BadgeMeaning.PREMIUM]: BadgeVariant.BRAND,
+  [BadgeMeaning.RECOMMENDED]: BadgeVariant.BRAND,
+  [BadgeMeaning.REASON]: BadgeVariant.INFO,
   [BadgeMeaning.BETA]: BadgeVariant.BETA,
   [BadgeMeaning.NEW]: BadgeVariant.NEW,
   [BadgeMeaning.SELECTED]: BadgeVariant.HIGHLIGHT,

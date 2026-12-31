@@ -33,16 +33,21 @@ const scrollAxes = (node: HTMLElement): AxesType => {
 };
 
 // ! The borders and the scrollbars around the scrolled content: a mask covers the whole box, so
-// they get a solid layer each, the gradients only the content between them.
+// they get a solid layer each, the gradients only the content between them. A bar `scrollbars.css`
+// draws in the box takes no width of its own: the box that draws it says how wide it is.
 const frameEdges = (node: HTMLElement): EdgesType => {
   const style = getComputedStyle(node);
   const top = parseFloat(style.borderTopWidth);
   const left = parseFloat(style.borderLeftWidth);
+  const drawn = (mark: string | undefined, bar: string): number =>
+    mark === undefined ? 0 : parseFloat(style.getPropertyValue(bar)) || 0;
 
   return {
     top,
-    right: node.offsetWidth - node.clientWidth - left,
-    bottom: node.offsetHeight - node.clientHeight - top,
+    right:
+      node.offsetWidth - node.clientWidth - left + drawn(node.dataset.downward, "--downward-bar"),
+    bottom:
+      node.offsetHeight - node.clientHeight - top + drawn(node.dataset.sideways, "--sideways-bar"),
     left,
   };
 };
@@ -109,15 +114,83 @@ export const overscrollWhenScrollable: Attachment<HTMLElement> = (node) => {
   };
 };
 
+// ! Whether the browser's own bars take no room, asked of the box itself each time its size or its
+// content's changes: a mouse plugged in can bring them back while the page is open.
+const overlaidBars = (node: HTMLElement): AxesType => {
+  const style = getComputedStyle(node);
+  const px = (value: string): number => parseFloat(value) || 0;
+  const wide = node.offsetWidth - node.clientWidth;
+  const high = node.offsetHeight - node.clientHeight;
+
+  return {
+    x: high - px(style.borderTopWidth) - px(style.borderBottomWidth) < 1,
+    y: wide - px(style.borderLeftWidth) - px(style.borderRightWidth) < 1,
+  };
+};
+
+// ! Its own padding, read before the bar's room replaces it.
+const keepPadding = (node: HTMLElement): void => {
+  if (node.dataset.downward === undefined && node.dataset.barRoom === undefined) {
+    node.style.setProperty("--downward-padding", getComputedStyle(node).paddingInlineEnd || "0px");
+  }
+};
+
+// ! What `scrollbars.css` draws a bar from, on the boxes whose browser shows none at rest: nothing is
+// written on the others, a scroll there restyling nothing.
+const markSideways = (node: HTMLElement, drawn: boolean): void => {
+  const room = drawn ? node.scrollWidth - node.clientWidth : 0;
+
+  if (room < 1) {
+    node.removeAttribute("data-sideways");
+
+    return;
+  }
+
+  node.dataset.sideways = "";
+  node.style.setProperty("--sideways-progress", String(node.scrollLeft / room));
+  node.style.setProperty("--sideways-share", String(node.clientWidth / node.scrollWidth));
+};
+
+const markDownward = (node: HTMLElement, drawn: boolean): void => {
+  const room = drawn ? node.scrollHeight - node.clientHeight : 0;
+
+  if (room < 1) {
+    node.removeAttribute("data-downward");
+
+    return;
+  }
+
+  keepPadding(node);
+  node.dataset.downward = "";
+  node.style.setProperty("--downward-progress", String(node.scrollTop / room));
+  node.style.setProperty("--downward-share", String(node.clientHeight / node.scrollHeight));
+};
+
+// ! A box whose content depends on its width (`data-keeps-bar-room`) keeps the drawn bar's room whether it
+// overflows or not. Said by the box, not read from `scrollbar-gutter`: iPhones before iOS 18.2 have none.
+const markRoom = (node: HTMLElement, drawn: boolean): void => {
+  if (drawn && node.dataset.keepsBarRoom !== undefined) {
+    keepPadding(node);
+    node.dataset.barRoom = "";
+  } else {
+    node.removeAttribute("data-bar-room");
+  }
+};
+
 export const edgeFade: Attachment<HTMLElement> = (node) => {
   let shown = "";
   let framed = "";
   let axes = scrollAxes(node);
+  let drawn: AxesType = { x: false, y: false };
 
   node.style.scrollPadding = `${EDGE_FADE_PX}px`;
 
   const update = (): void => {
     const edges = hiddenEdges(node, axes);
+
+    markSideways(node, drawn.x);
+    markDownward(node, drawn.y);
+
     const key = `${edges.top} ${edges.right} ${edges.bottom} ${edges.left}`;
 
     if (key === shown) {
@@ -146,6 +219,13 @@ export const edgeFade: Attachment<HTMLElement> = (node) => {
   const resize = (): void => {
     axes = scrollAxes(node);
 
+    const overlaid = overlaidBars(node);
+
+    drawn = { x: axes.x && overlaid.x, y: axes.y && overlaid.y };
+    markRoom(node, drawn.y);
+    markSideways(node, drawn.x);
+    markDownward(node, drawn.y);
+
     if (framed) {
       const frame = frameEdges(node);
       const key = `${frame.top} ${frame.right} ${frame.bottom} ${frame.left}`;
@@ -167,7 +247,7 @@ export const edgeFade: Attachment<HTMLElement> = (node) => {
   };
   const children = new MutationObserver(() => {
     observeChildren();
-    update();
+    resize();
   });
 
   sizes.observe(node);
@@ -180,6 +260,9 @@ export const edgeFade: Attachment<HTMLElement> = (node) => {
     children.disconnect();
     node.removeEventListener("scroll", update);
     node.style.removeProperty("scroll-padding");
+    node.removeAttribute("data-sideways");
+    node.removeAttribute("data-downward");
+    node.removeAttribute("data-bar-room");
     clearMask(node);
   };
 };

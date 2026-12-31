@@ -158,6 +158,7 @@
       label={t.import_title()}
       allLabel={t.common_select_all()}
       noneLabel={t.common_select_none()}
+      search={t.channel_points_search()}
       empty={already > 0 ? t.import_none_new() : t.import_nothing()}
       onchange={(logins) => (picked = { offered: offeredLogins, logins })}
     />

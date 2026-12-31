@@ -4,6 +4,8 @@
   import { INLINE_PICTURE_GAP_CLASSES } from "./ui/ui.constants";
   import type { JournalPredictionType } from "../lib/bindings/JournalPredictionType";
   import type { MinerEventType } from "../lib/bindings/MinerEventType";
+  import { BadgeMeaning } from "../lib/badge-meanings.constants";
+  import { IconName } from "../lib/icons.constants";
   import { journalView } from "../lib/journal/journal-view.utils";
   import { accountPicture } from "../lib/accounts/account-name";
   import { eventNamesAccount } from "../lib/events/event-text.utils";
@@ -15,7 +17,9 @@
   import { app } from "../lib/state/app.svelte";
   import { t } from "../lib/i18n/i18n.svelte";
   import { nameText, personMarker, type TextPersonType } from "../lib/text.utils";
-  import { formatClock, formatDate, formatShortDateTime } from "../lib/time/time.utils";
+  import type { RepeatType } from "../lib/journal/journal.utils";
+  import EntryTime from "./journal/EntryTime.svelte";
+  import RepeatBadge from "./journal/RepeatBadge.svelte";
   import Avatar from "./ui/Avatar.svelte";
   import Badge from "./ui/Badge.svelte";
   import EmptyValue from "./ui/EmptyValue.svelte";
@@ -25,17 +29,18 @@
   import RichText from "./ui/RichText.svelte";
   import Thumb from "./ui/Thumb.svelte";
   import Tip from "./ui/Tip.svelte";
-  import Value from "./ui/Value.svelte";
   import { AvatarSize, PictureKind, ThumbSize } from "./ui/picture.constants";
 
   type HistoryEventPropsType = {
     event: MinerEventType;
     prediction?: JournalPredictionType;
+    at: string;
+    repeat: RepeatType | undefined;
     showAccount: boolean;
     wide: boolean;
   };
 
-  let { event, prediction, showAccount, wide }: HistoryEventPropsType = $props();
+  let { event, prediction, at, repeat, showAccount, wide }: HistoryEventPropsType = $props();
 
   const { owner, login, accountName, miner, sentence, detail, game } = $derived(
     journalView(event, prediction, app.snapshot?.accounts ?? []),
@@ -90,12 +95,22 @@
   <ChannelLink login={channel} name={channelName} avatar={event.context.avatar} {size} />
 {/snippet}
 
+<!-- ! A prediction only recorded never reads as one the account had its own hand in. -->
 {#snippet kindBadge()}
-  <Badge
-    text={EVENT_KIND_LABELS[event.kind]()}
-    meaning={EVENT_MEANINGS[event.kind]}
-    icon={EVENT_ICONS[event.kind]}
-  />
+  {#if prediction}
+    <Badge
+      text={t.journal_recorded()}
+      meaning={BadgeMeaning.LABEL}
+      icon={IconName.EYE}
+      hint={t.journal_recorded_hint()}
+    />
+  {:else}
+    <Badge
+      text={EVENT_KIND_LABELS[event.kind]()}
+      meaning={EVENT_MEANINGS[event.kind]}
+      icon={EVENT_ICONS[event.kind]}
+    />
+  {/if}
 {/snippet}
 
 {#snippet minerBadge()}
@@ -106,10 +121,7 @@
   <TableRow data-prediction={prediction?.id}>
     <!-- ! The date over its time: the narrowest column the table can keep. -->
     <TableCell class="pl-0 text-xs text-muted-foreground tabular-nums">
-      <time datetime={event.at} class="flex flex-col">
-        <Value text={formatDate(event.at, true)} />
-        <Value text={formatClock(event.at)} />
-      </time>
+      <EntryTime {at} {repeat} seconds={false} stacked={true} />
     </TableCell>
     {#if showAccount}
       <TableCell>
@@ -186,7 +198,11 @@
           {/snippet}
         </Tip>{:else}<EmptyValue />{/if}
     </TableCell>
-    <TableCell>{@render kindBadge()}</TableCell>
+    <TableCell>
+      <span class="inline-flex items-center gap-1.5">
+        {@render kindBadge()}{#if repeat}<RepeatBadge {at} {repeat} />{/if}
+      </span>
+    </TableCell>
     <TableCell>
       {#if miner}{@render minerBadge()}{:else}<EmptyValue />{/if}
     </TableCell>
@@ -202,7 +218,7 @@
       <!-- ! « date · account at channel · game », wrapping between words. -->
       <Parts class="text-xs leading-relaxed text-muted-foreground">
         <Part class="tabular-nums">
-          <Value text={formatShortDateTime(event.at)} />
+          <EntryTime {at} {repeat} seconds={false} stacked={false} />
         </Part>{#if where}<Part>
             <span data-event-where>
               <RichText text={where.text} people={where.people} />
@@ -215,6 +231,7 @@
       </Parts>
       <span class="flex flex-wrap items-center gap-1.5">
         {@render kindBadge()}
+        {#if repeat}<RepeatBadge {at} {repeat} />{/if}
         {@render minerBadge()}
       </span>
     </div>

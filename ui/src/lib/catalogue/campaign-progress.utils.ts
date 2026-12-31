@@ -18,11 +18,14 @@ import {
 import { number } from "../format.utils";
 import { t } from "../i18n/i18n.svelte";
 import { strong } from "../text.utils";
+import { absenceOf } from "./absence.utils";
 import { dropTotals } from "./campaign.utils";
 import { ProgressState, type AccountProgressType } from "./progress.constants";
 
 export type CampaignProgressType = AccountProgressType & {
   ready: string[];
+  // ! Among the account's campaigns: without it, nothing says whether it is linked.
+  held: boolean;
   linked: boolean | undefined;
 };
 
@@ -96,20 +99,28 @@ export const countedRewards = (rewards: readonly TimedDropType[]): TimedDropType
 // ! `claimed` holds the claims made here: the platform's inventory counts them a moment later.
 export const campaignProgress = (
   account: AccountSnapshotType,
-  id: string,
+  shown: Pick<CampaignType, "id" | "starts_at" | "ends_at" | "drops">,
   claimed: string[],
 ): CampaignProgressType => {
+  const { id } = shown;
   const campaign = campaignOf(account, id);
 
   if (!campaign) {
     return {
       account,
-      state: ProgressState.NOT_OFFERED,
+      ...absenceOf(account, {
+        startsAt: shown.starts_at,
+        endsAt: shown.ends_at,
+        dropIds: shown.drops.map((drop) => drop.id),
+        subs: 0,
+        badge: undefined,
+      }),
       current: 0,
       required: 0,
       minable: false,
       subsRequired: 0,
       ready: [],
+      held: false,
       linked: undefined,
       setAsideUntil: null,
     };
@@ -167,6 +178,7 @@ export const campaignProgress = (
     minable: open.some((drop) => !dropClaimable(drop) && dropMinable(drop, account)),
     subsRequired: wanted.every(dropNeedsSub) ? subsRequiredOf(wanted) : 0,
     ready: waiting,
+    held: true,
     linked: campaign.linked,
     setAsideUntil: queued?.set_aside_until ?? null,
   };

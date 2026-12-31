@@ -5,7 +5,7 @@
   import Value from "../ui/Value.svelte";
   import { INLINE_PICTURE_GAP_CLASSES } from "../ui/ui.constants";
   import type { AccountSnapshotType } from "../../lib/bindings/AccountSnapshotType";
-  import { elapsed, number } from "../../lib/format.utils";
+  import { elapsed } from "../../lib/format.utils";
   import { t } from "../../lib/i18n/i18n.svelte";
   import { IconName } from "../../lib/icons.constants";
   import { JournalEntryKind, LEVEL_MEANINGS } from "../../lib/journal/journal.constants";
@@ -14,7 +14,6 @@
     type JournalEntryType,
     type JournalRequestType,
   } from "../../lib/journal/journal.utils";
-  import { GROUP_COUNT_PREFIX, TIME_RANGE_SEPARATOR } from "../../lib/requests/requests.constants";
   import {
     REQUEST_KIND_LABELS,
     resultHint,
@@ -24,12 +23,6 @@
   } from "../../lib/requests/requests.utils";
   import { app } from "../../lib/state/app.svelte";
   import { nameText, strong } from "../../lib/text.utils";
-  import {
-    formatClock,
-    formatClockWithSeconds,
-    formatDate,
-    formatShortDateTimeWithSeconds,
-  } from "../../lib/time/time.utils";
   import { LogLevel } from "../../lib/bindings/LogLevel";
   import Avatar from "../ui/Avatar.svelte";
   import Badge from "../ui/Badge.svelte";
@@ -38,8 +31,9 @@
   import Parts from "../ui/Parts.svelte";
   import RichText from "../ui/RichText.svelte";
   import Tip from "../ui/Tip.svelte";
+  import EntryTime from "./EntryTime.svelte";
+  import RepeatBadge from "./RepeatBadge.svelte";
   import { AvatarSize } from "../ui/picture.constants";
-  import { BadgeMeaning } from "../../lib/badge-meanings.constants";
 
   type TechnicalEntryType = Exclude<JournalEntryType, { kind: JournalEntryKind.EVENT }>;
 
@@ -76,18 +70,6 @@
       : { text: REQUEST_KIND_LABELS[entry.request.kind](), icon: IconName.GLOBE },
   );
 </script>
-
-{#snippet time()}
-  {#if entry.kind === JournalEntryKind.REQUEST && entry.request.group}
-    <time datetime={entry.at}>
-      <Value text={formatShortDateTimeWithSeconds(entry.at)} />
-    </time>{TIME_RANGE_SEPARATOR}<time datetime={entry.request.group.until}>
-      <Value text={formatClock(entry.request.group.until)} />
-    </time>
-  {:else}
-    <time datetime={entry.at}><Value text={formatShortDateTimeWithSeconds(entry.at)} /></time>
-  {/if}
-{/snippet}
 
 {#snippet account(cell: boolean)}
   <Tip text={nameText(shownAccount ?? "")} whenCut={true}>
@@ -146,22 +128,9 @@
             />{/if}{part}{/each}
       </Part>{/if}{#if request.socket}<Part class="text-muted-foreground">
         {SOCKET_EVENT_LABELS[request.socket]()}
-      </Part>{/if}{#if request.group}
-      {@const groupHint = t.requests_group_hint({
-        count: request.group.count,
-        formattedCount: strong(number(request.group.count)),
-        from: strong(formatClock(request.at)),
-        to: strong(formatClock(request.group.until)),
-      })}
-      <Part>
-        <Badge
-          text={strong(`${GROUP_COUNT_PREFIX}${number(request.group.count)}`)}
-          meaning={BadgeMeaning.COUNT}
-          hint={groupHint}
-        />
-        <span class="sr-only"><RichText text={groupHint} /></span>
-      </Part>
-    {/if}
+      </Part>{/if}{#if entry.repeat}<Part>
+        <RepeatBadge at={entry.at} repeat={entry.repeat} />
+      </Part>{/if}
   </Parts>
   {#if request.detail}
     <samp class="block text-muted-foreground">{request.detail}</samp>
@@ -180,6 +149,7 @@
       >
         {entry.line.text}
       </samp>
+      {#if entry.repeat}<RepeatBadge at={entry.at} repeat={entry.repeat} />{/if}
     {:else}
       {@render request(entry.request)}
     {/if}
@@ -193,18 +163,7 @@
 {#if wide}
   <TableRow>
     <TableCell class="pl-0 text-xs text-muted-foreground tabular-nums">
-      <span class="flex flex-col">
-        <Value text={formatDate(entry.at, true)} />
-        {#if entry.kind === JournalEntryKind.REQUEST && entry.request.group}<span>
-            <time datetime={entry.at}>
-              <Value text={formatClockWithSeconds(entry.at)} />
-            </time>{TIME_RANGE_SEPARATOR}<time datetime={entry.request.group.until}>
-              <Value text={formatClock(entry.request.group.until)} />
-            </time>
-          </span>{:else}<time datetime={entry.at}>
-            <Value text={formatClockWithSeconds(entry.at)} />
-          </time>{/if}
-      </span>
+      <EntryTime at={entry.at} repeat={entry.repeat} seconds={true} stacked={true} />
     </TableCell>
     {#if showAccount}
       <TableCell>
@@ -218,7 +177,9 @@
   <li class="flex flex-col gap-1 py-3">
     {@render text()}
     <Parts class="text-xs leading-relaxed text-muted-foreground">
-      <Part class="tabular-nums">{@render time()}</Part>{#if showAccount && shownAccount}<Part>
+      <Part class="tabular-nums">
+        <EntryTime at={entry.at} repeat={entry.repeat} seconds={true} stacked={false} />
+      </Part>{#if showAccount && shownAccount}<Part>
           {@render account(false)}
         </Part>{/if}
     </Parts>

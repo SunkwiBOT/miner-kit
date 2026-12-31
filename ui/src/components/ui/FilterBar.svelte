@@ -13,7 +13,8 @@
 <div class="flex w-full flex-wrap items-center gap-2.5" data-filter-bar>
   {@render filters()}
   {#if tabs || actions}
-    <div class="flex min-w-0 grow items-center gap-2.5 max-sm:flex-wrap" data-filter-end>
+    <!-- ! Aligned at their tops: the bar under tabs that scroll moves nothing beside them. -->
+    <div class="flex min-w-0 grow items-start gap-2.5 max-sm:flex-wrap" data-filter-end>
       {#if tabs}<div class="min-w-0 shrink max-sm:w-full">{@render tabs()}</div>{/if}
       {#if actions}
         <div

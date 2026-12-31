@@ -3,7 +3,7 @@ import type { Attachment } from "svelte/attachments";
 import { scrollParent } from "../../components/ui/virtual-list.utils";
 import { showSpotlight } from "../spotlight.svelte";
 import { replaceSection, requestSection, sectionRequest } from "./address.svelte";
-import { navigate } from "./router";
+import { navigateAnd } from "./router";
 import type { Page } from "./state.constants";
 
 // ! Long enough for a smooth scroll to reach a section; `scrollend` releases it sooner.
@@ -32,9 +32,10 @@ export const showSection = (section: string): void => {
 // ! A settings page opened at one of its sections, from another page: the spotlight, never for a
 // page's own summary link (`showSection`), which the user already placed by scrolling there.
 export const openSettingsSection = (page: Page, section: string, accountId?: string): void => {
-  navigate(page, accountId);
-  replaceSection(section);
-  requestSection(section, false, true);
+  navigateAnd(page, accountId, () => {
+    replaceSection(section);
+    requestSection(section, false, true);
+  });
 };
 
 // ! A settings page opened at one setting, from another page: that setting's row in the spotlight,
@@ -45,16 +46,17 @@ export const openSetting = (
   setting: string,
   accountId?: string,
 ): void => {
-  openSettingsCard(page, accountId);
-  replaceSection(section);
-  void showSpotlight([`[data-setting-row="${setting}"]`]);
+  navigateAnd(page, accountId, () => {
+    requestSection("", false);
+    replaceSection(section);
+    void showSpotlight([`[data-setting-row="${setting}"]`]);
+  });
 };
 
 // ! A settings page opened on one of its cards or rows, which brings itself into view: the section
 // the page was left on is not scrolled to.
 export const openSettingsCard = (page: Page, accountId?: string): void => {
-  navigate(page, accountId);
-  requestSection("", false);
+  navigateAnd(page, accountId, () => requestSection("", false));
 };
 
 const USER_SCROLLS = ["wheel", "touchstart", "pointerdown", "keydown"] as const;

@@ -2,7 +2,6 @@
   import { untrack } from "svelte";
   import { takeAddChannelRequest } from "../../lib/points/add-channel.svelte";
   import ConfirmDialog from "../ui/ConfirmDialog.svelte";
-  import type { StreamerOption } from "../../lib/accounts/accounts.constants";
   import { placeOf } from "../../lib/accounts/changes.utils";
   import { setFarmSwitch, turnOnAlone } from "../../lib/accounts/farm-edits";
   import { POINTS_SWITCH, openPointsMaster } from "../../lib/accounts/farm-switches";
@@ -59,15 +58,10 @@
   import ExclusionModules from "./exclusions/ExclusionModules.svelte";
   import StreamerList from "./points/StreamerList.svelte";
   import ViewingOrder from "./points/ViewingOrder.svelte";
-  import VirtualBoard from "./points/VirtualBoard.svelte";
-  import { sortVirtual, virtualEntries } from "../../lib/points/virtual-strategies";
-  import {
-    VIRTUAL_SORT_PARAM,
-    VirtualSort,
-    type VirtualStartType,
-  } from "../../lib/points/virtual-strategies.constants";
+  import BetsTab from "./points/BetsTab.svelte";
+  import { BETS_VIEW_PARAM, BetsView } from "../../lib/points/strategies.constants";
   import { showSpotlight } from "../../lib/spotlight.svelte";
-  import { revealRow } from "../../lib/state/row-lists";
+  import type { StreamerOption } from "../../platform/streamer-options";
   import { CHANNEL_POINTS_PAGE_SIDES } from "../../platform/exclusions";
   import {
     PLATFORM_POINTS_BANNERS,
@@ -136,25 +130,18 @@
 
   // ! Asked once, on arrival: the page then keeps its own dialog state.
   let adding = $state(untrack(() => takeAddChannelRequest(account.id)));
-  let editing = $state<{ login: string; virtual?: VirtualStartType } | null>(null);
+  let editing = $state<string | null>(null);
 
-  const seeStrategies = (login: string): void => {
-    const shown = openTab(VIRTUAL_SORT_PARAM, Object.values(VirtualSort), VirtualSort.NET);
-    const best = sortVirtual(virtualEntries(account), shown).find((one) => one.login === login);
+  // ! To the strategies of a channel, the first one lit; to the list alone without any.
+  const seeBets = (login: string): void => {
+    const listed = streamers.find((streamer) => streamer.login === login)?.strategies ?? [];
 
-    showTab(ACCOUNT_POINTS_TAB_PARAM, AccountPointsTab.VIRTUAL);
+    editing = null;
+    showTab(ACCOUNT_POINTS_TAB_PARAM, AccountPointsTab.BETS);
+    showTab(BETS_VIEW_PARAM, BetsView.SETTINGS);
 
-    if (best) {
-      const { id } = best.strategy;
-
-      void showSpotlight([
-        `[data-virtual-row="${CSS.escape(id)}"]`,
-        () => {
-          revealRow(id);
-
-          return null;
-        },
-      ]);
+    if (listed.length > 0) {
+      void showSpotlight(listed.map((id) => `[data-strategy="${CSS.escape(id)}"]`));
     }
   };
   let importing = $state(false);
@@ -302,10 +289,10 @@
         },
         { value: AccountPointsTab.RULES, label: t.order_tab(), icon: IconName.LIST_ORDERED },
         {
-          value: AccountPointsTab.VIRTUAL,
-          label: t.virtual_title(),
-          icon: IconName.CHART,
-          count: streamers.reduce((sum, s) => sum + s.virtual_strategies.length, 0),
+          value: AccountPointsTab.BETS,
+          label: t.bets_tab(),
+          icon: IconName.TROPHY,
+          count: account.settings.channel_points.strategies.length,
         },
         {
           value: AccountPointsTab.EXCLUSIONS,
@@ -326,14 +313,13 @@
 
   {#if tab === AccountPointsTab.EXCLUSIONS}
     <ExclusionModules {account} focus={CHANNEL_POINTS_PAGE_SIDES} />
-  {:else if tab === AccountPointsTab.VIRTUAL}
+  {:else if tab === AccountPointsTab.BETS}
     {#if pointsOn}
-      <VirtualBoard
+      <BetsTab
         {account}
         channels={streamers.filter((s) => s.login !== supportLogin)}
         {channelOf}
         noChannel={addStep}
-        onopen={(login, virtual) => (editing = { login, virtual })}
       />
     {:else}
       {@render pointsOffMessage()}
@@ -433,8 +419,8 @@
             onselect={select}
             onreorder={reorder}
             ontoggle={setEnabled}
-            onedit={(login) => (editing = { login })}
-            onvirtual={seeStrategies}
+            onedit={(login) => (editing = login)}
+            onbets={seeBets}
             onremove={(login) => (removing = login)}
             {reserved}
           />
@@ -588,9 +574,9 @@
 <StreamerDialog
   open={editing !== null}
   {account}
-  login={editing?.login ?? ""}
-  known={editing ? channelOf(editing.login) : undefined}
-  virtual={editing?.virtual}
+  login={editing ?? ""}
+  known={editing ? channelOf(editing) : undefined}
+  onbets={seeBets}
   onclose={() => (editing = null)}
 />
 

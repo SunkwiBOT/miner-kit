@@ -96,7 +96,7 @@
         <TextButton
           label={view.removeLabel()}
           icon={IconName.MINUS}
-          variant={ButtonVariant.DANGER_GHOST}
+          variant={ButtonVariant.DANGER_OUTLINE}
           size={ButtonSize.MD}
           type={ButtonType.BUTTON}
           disabled={false}

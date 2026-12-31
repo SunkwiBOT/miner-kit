@@ -37,6 +37,7 @@
   import { ExportFormat } from "../lib/bindings/ExportFormat";
   import {
     eventLevel,
+    groupRepeats,
     journalCsv,
     journalJson,
     journalExport,
@@ -153,16 +154,20 @@
 
   // ! A prediction without a bet is a « no bet » event: the filters keep both or neither.
   const predictionsOffered = $derived(!technical && offered.includes(EventKind.PREDICTION_SKIPPED));
+  const shownAccounts = $derived(
+    (app.snapshot?.accounts ?? []).filter((account) => accountIds?.includes(account.id) ?? true),
+  );
+  // ! What an account records is told until the user hides it.
+  const recording = $derived(
+    shownAccounts.some((account) => account.settings.channel_points.prediction_history),
+  );
   const everyPrediction = $derived(
     predictionsOffered &&
       openTab(
         JOURNAL_PREDICTIONS_PARAM,
         Object.values(JournalPredictions),
-        JournalPredictions.OWN,
+        recording ? JournalPredictions.EVERY : JournalPredictions.OWN,
       ) === JournalPredictions.EVERY,
-  );
-  const shownAccounts = $derived(
-    (app.snapshot?.accounts ?? []).filter((account) => accountIds?.includes(account.id) ?? true),
   );
 
   const feed = new JournalFeed({
@@ -205,8 +210,6 @@
   const shownEntry = (entry: JournalEntryType): JournalEntryType =>
     entry.kind === JournalEntryKind.EVENT ? { ...entry, event: shownEvent(entry.event) } : entry;
 
-  const shown = $derived(feed.entries.map(shownEntry));
-
   const showKinds = (values: EventKind[]): void =>
     showFilter(JOURNAL_TYPE_FILTER, ALL_KINDS, [
       ...shownKinds.filter((kind) => !offered.includes(kind)),
@@ -221,6 +224,11 @@
 
     return details.length > 0 ? `${text} (${details.join(" · ")})` : text;
   };
+
+  const grouped = (entries: JournalEntryType[], moreToRead: boolean): JournalEntryType[] =>
+    groupRepeats(entries.map(shownEntry), eventText, moreToRead);
+
+  const shown = $derived(grouped(feed.entries, feed.hasMore));
 
   const reportOf = (entries: JournalEntryType[]): string =>
     journalReport(entries, {
@@ -385,10 +393,12 @@ export/copy: an event and the log line reporting the same fact never show togeth
           label={technical ? t.journal_copy_logs : t.journal_copy_activity}
           {shown}
           all={technical
-            ? () => fetchAllTechnical(showAccount ? undefined : accountIds)
+            ? async () =>
+                grouped(await fetchAllTechnical(showAccount ? undefined : accountIds), false)
             : async () =>
-                (await fetchAllEvents(showAccount ? undefined : accountIds, everyPrediction)).map(
-                  shownEntry,
+                grouped(
+                  await fetchAllEvents(showAccount ? undefined : accountIds, everyPrediction),
+                  false,
                 )}
           allLabel={technical ? t.journal_copy_all : t.journal_copy_all_activity}
           report={reportOf}

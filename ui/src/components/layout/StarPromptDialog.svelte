@@ -23,6 +23,7 @@
       !app.snapshot.whats_new_since &&
       !whatsNew.open &&
       !app.loginDialog &&
+      !app.importDialog &&
       !app.accountDialog &&
       !app.feedbackDialog,
   );

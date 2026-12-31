@@ -34,13 +34,22 @@ export const pointsAmount = (count: number, login: string | undefined): string =
 export const bettingStoppedText = (
   login: string | undefined,
   lost: number,
-  limit: number,
-): string =>
-  t.betting_stopped_notice({
+  // ! None once the strategy that bets there has no limit: the stop stays all the same.
+  limit: number | null,
+): string => {
+  if (limit === null) {
+    return t.betting_stopped_notice_kept({
+      lost: namedPoints(lost, login),
+      start: points(0, login),
+    });
+  }
+
+  return t.betting_stopped_notice({
     lost: namedPoints(lost, login),
     limit: points(limit, login),
     start: points(0, login),
   });
+};
 
 // ! A platform's own way to support the project from an idle slot's tip, when the account does not
 // yet: the free places' sentence with the offer in it, its button (the channel's own login, for its

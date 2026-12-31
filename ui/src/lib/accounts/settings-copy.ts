@@ -2,9 +2,11 @@ import { copyFarmSettings } from "../../platform/farm";
 import type { AccountSnapshotType } from "../bindings/AccountSnapshotType";
 import { withoutOwnChannel } from "./own-channel";
 import { fromElsewhere } from "../points/follow-sync.utils";
+import { withOwnStrategies } from "../points/strategies";
 import { jsonCopy } from "./settings-file";
 import { allSettingsCopied, changeAccounts, settingsCopied } from "../state/bulk.svelte";
 import type { AccountChangeType } from "../state/bulk.utils";
+import { realBetsAgreed } from "../state/real-bets.svelte";
 import { accountPerson } from "../text.utils";
 
 export type SettingsCopyType = { drops: boolean; points: boolean };
@@ -34,21 +36,21 @@ export const ownChannelsLeftOut = (
     : [];
 };
 
-export const copySettings = (
+// ! What a copy does to one account.
+export const settingsTaken = (
   source: AccountSnapshotType,
-  targets: AccountSnapshotType[],
   { drops, points }: SettingsCopyType,
-): Promise<boolean> => {
+): AccountChangeType => {
   const copied = jsonCopy(source.settings);
 
-  const take: AccountChangeType = (settings, target) => {
+  return (settings, target) => {
     if (drops) {
       copyFarmSettings(settings, copied);
     }
 
     if (points) {
       // ! The target keeps its predictions as long as before: a shorter time would erase some.
-      settings.channel_points = {
+      settings.channel_points = withOwnStrategies(settings.channel_points.strategies, {
         ...structuredClone(copied.channel_points),
         streamers: withoutOwnChannel(
           target,
@@ -56,10 +58,23 @@ export const copySettings = (
           channelIdIn(source),
         ),
         prediction_retention: settings.channel_points.prediction_retention,
-      };
+      });
       fromElsewhere(settings);
     }
   };
+};
+
+export const copySettings = async (
+  source: AccountSnapshotType,
+  targets: AccountSnapshotType[],
+  parts: SettingsCopyType,
+): Promise<boolean> => {
+  const { drops, points } = parts;
+  const take = settingsTaken(source, parts);
+
+  if (!(await realBetsAgreed(targets.map((account) => ({ account, changes: [take] }))))) {
+    return false;
+  }
 
   return changeAccounts(
     targets.map(({ id }) => id),

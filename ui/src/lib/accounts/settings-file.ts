@@ -1,22 +1,31 @@
 import type { AccountSettingsType } from "../bindings/AccountSettingsType";
 import type { AccountSnapshotType } from "../bindings/AccountSnapshotType";
+import { AccountsFileProblem } from "../bindings/AccountsFileProblem";
+import type { BetStrategyType } from "../bindings/BetStrategyType";
 import type { ChannelPointsSettingsType } from "../bindings/ChannelPointsSettingsType";
 import type { FarmRowType } from "../bindings/FarmRowType";
+import type { FileSignInType } from "../bindings/FileSignInType";
 import type { FollowSyncOptionsType } from "../bindings/FollowSyncOptionsType";
 import type { FollowSyncSettingsType } from "../bindings/FollowSyncSettingsType";
 import type { PredictionSettingsType } from "../bindings/PredictionSettingsType";
 import type { StreamerSettingsType } from "../bindings/StreamerSettingsType";
 import { sameValue } from "../compare.utils";
+import { randomId } from "../ids.utils";
 import { fromElsewhere } from "../points/follow-sync.utils";
-import { withoutOwnChannel } from "./own-channel";
+import { realStrategyOf, virtualStrategiesOf, withOwnStrategies } from "../points/strategies";
+import { type ChannelOwnerType, withoutOwnChannel } from "./own-channel";
 import { VALUE_SWITCHES } from "./predictions.utils";
+import { coreLimits } from "../state/limits";
 import { AccountSettingsSection } from "../state/routes.constants";
-import { BINARY_NAME } from "../../platform/platform.constants";
 import { PLATFORM_SETTINGS_PARTS } from "../../platform/settings-file";
 
 // ! One shape for the export and the import of accounts' settings.
-export const SETTINGS_FILE_KIND = `${BINARY_NAME}/account-settings`;
-export const SETTINGS_FILE_VERSION = 1;
+const SETTINGS_FILE_VERSION = 2;
+
+// ! A file of before the named strategies: each channel holds its own bets.
+const CHANNEL_BETS_VERSION = 1;
+
+type NewOnesType = { newStreamer: StreamerSettingsType; newStrategy: BetStrategyType };
 
 // ! The core leaves an unset one out of the snapshot; a file writes it as `null`, or a reader could
 // not tell « none » from a setting its writer did not know.
@@ -26,14 +35,24 @@ type FilePredictionsType = Omit<PredictionSettingsType, (typeof SAID_WHEN_UNSET)
   [Key in (typeof SAID_WHEN_UNSET)[number]]?: PredictionSettingsType[Key] | null;
 };
 
-type InFileType<T extends { predictions: PredictionSettingsType }> = Omit<T, "predictions"> & {
+type FileStrategyType = Omit<BetStrategyType, "predictions"> & {
   predictions: FilePredictionsType;
 };
 
-type FileChannelPointsType = Omit<ChannelPointsSettingsType, "streamers" | "follow_sync"> & {
-  streamers: InFileType<StreamerSettingsType>[];
+// ! What a channel, or the ones to come, held in a file of `CHANNEL_BETS_VERSION`.
+type ChannelBetsType = {
+  predictions?: FilePredictionsType;
+  virtual_strategies?: Omit<FileStrategyType, "real">[];
+};
+
+type FileChannelPointsType = Omit<
+  ChannelPointsSettingsType,
+  "strategies" | "streamers" | "follow_sync"
+> & {
+  strategies?: FileStrategyType[];
+  streamers: (StreamerSettingsType & ChannelBetsType)[];
   follow_sync: Omit<FollowSyncSettingsType, "options"> & {
-    options: InFileType<FollowSyncOptionsType>;
+    options: FollowSyncOptionsType & ChannelBetsType;
   };
 };
 
@@ -74,30 +93,43 @@ export const SETTINGS_PARTS = [
 
 export type SettingsPart = (typeof SETTINGS_PARTS)[number];
 
-export enum SettingsFileProblem {
-  NOT_JSON = "NOT_JSON",
-  NOT_OURS = "NOT_OURS",
-  DAMAGED = "DAMAGED",
-}
-
-// ! `settings`: what the account holds once imported; `changes`: whether that differs from now;
-// `ownLeftOut`: whether the file lists the account's own channel, which stays out of its list.
+// ! `named`: whether the file names this very account; `settings`: what it holds once imported;
+// `changes`: whether that differs from now; `ownLeftOut`: whether the file lists the account's own
+// channel, which stays out of its list.
 export type SettingsImportRowType = {
   account: AccountSnapshotType;
   source: string;
+  named: boolean;
   settings: AccountSettingsType;
   changes: boolean;
   ownLeftOut: boolean;
 };
 
+// ! Why a file is of no use, whatever its password.
+export type UnusableFileProblem = Exclude<
+  AccountsFileProblem,
+  AccountsFileProblem.PASSWORD_REQUIRED | AccountsFileProblem.WRONG_PASSWORD
+>;
+
 export type SettingsImportPlanType =
-  | { problem: SettingsFileProblem }
+  | { problem: UnusableFileProblem }
   | {
       problem: null;
       rows: SettingsImportRowType[];
       skipped: string[];
       parts: SettingsPart[];
     };
+
+// ! An account a file brings with its sign-in: `here`, the one it already is, or `null`;
+// `settings`: what it holds with the file's, `changes`: whether that differs from now.
+export type MovedAccountRowType = {
+  signIn: FileSignInType;
+  here: AccountSnapshotType | null;
+  settings: AccountSettingsType;
+  changes: boolean;
+};
+
+export type AccountsImportPlanType = { rows: MovedAccountRowType[]; parts: SettingsPart[] };
 
 // ! Through JSON, not `structuredClone`: an account's settings come as a reactive proxy, which
 // cannot be cloned.
@@ -131,11 +163,9 @@ const settingsOf = (
 
   const points = copy.channel_points;
 
-  if (points) {
-    for (const { predictions } of [...points.streamers, points.follow_sync.options]) {
-      for (const key of SAID_WHEN_UNSET) {
-        predictions[key] ??= null;
-      }
+  for (const { predictions } of points?.strategies ?? []) {
+    for (const key of SAID_WHEN_UNSET) {
+      predictions[key] ??= null;
     }
   }
 
@@ -151,22 +181,32 @@ const partsIn = (entries: SettingsFileEntryType[]): SettingsPart[] =>
     ),
   );
 
+export const settingsEntries = (
+  accounts: AccountSnapshotType[],
+  parts: readonly SettingsPart[],
+): SettingsFileEntryType[] =>
+  accounts.map((a) => ({
+    login: a.login,
+    display_name: a.display_name,
+    settings: settingsOf(a.settings, parts),
+  }));
+
 export const settingsFile = (
   accounts: AccountSnapshotType[],
   parts: readonly SettingsPart[],
   now: Date,
 ): SettingsFileType => ({
-  kind: SETTINGS_FILE_KIND,
+  kind: coreLimits().accounts_file_kind,
   version: SETTINGS_FILE_VERSION,
   exported_at: now.toISOString(),
-  accounts: accounts.map((a) => ({
-    login: a.login,
-    display_name: a.display_name,
-    settings: settingsOf(a.settings, parts),
-  })),
+  accounts: settingsEntries(accounts, parts),
 });
 
-// ! The name the desktop app's save dialog offers too (`save_account_settings_file`).
+// ! The names the desktop app's save dialogs offer too (`save_accounts_file`,
+// `save_account_settings_file`).
+export const accountsFileName = (now: Date): string =>
+  `accounts-sign-in-${now.toISOString().slice(0, 10)}.json`;
+
 export const settingsFileName = (now: Date): string =>
   `account-settings-${now.toISOString().slice(0, 10)}.json`;
 
@@ -190,6 +230,7 @@ const isEntry = (value: unknown): value is SettingsFileEntryType =>
   typeof value.display_name === "string" &&
   isRecord(value.settings) &&
   readable(value.settings.farm, "rows") &&
+  readable(value.settings.channel_points, "strategies") &&
   readable(value.settings.channel_points, "streamers");
 
 const entriesIn = (file: Record<string, unknown>): SettingsFileEntryType[] | null => {
@@ -220,65 +261,173 @@ const withOwnRows = (own: FarmRowType[], file: FarmRowType[]): FarmRowType[] => 
 
 // ! Every version that exports knew the bet condition: without one, a file says there is none. A
 // minimum of odds or a loss limit it does not name may be newer than it: the account's own stays.
-const complete = <T extends { predictions: PredictionSettingsType }>(
-  defaults: T,
-  read: Partial<InFileType<T>> | undefined,
-): T => {
-  const own = jsonCopy(defaults);
-  const held: FilePredictionsType | undefined = read?.predictions;
-  const said = held && { filter: null, ...held };
-  const predictions: FilePredictionsType = { ...own.predictions, ...said };
+const complete = (
+  own: PredictionSettingsType,
+  read: FilePredictionsType,
+): PredictionSettingsType => {
+  const said = { filter: null, ...read };
+  const predictions: FilePredictionsType = { ...own, ...said };
 
   // ! A file that names a value and not its switch says it is on.
   for (const key of SAID_WHEN_UNSET) {
     const enabled = VALUE_SWITCHES[key];
 
-    if (said && key in said && !(enabled in said)) {
+    if (key in said && !(enabled in said)) {
       predictions[enabled] = undefined;
     }
   }
 
   return {
-    ...own,
-    ...read,
-    predictions: {
-      ...predictions,
-      filter: predictions.filter ?? undefined,
-      min_odds: predictions.min_odds ?? undefined,
-      loss_limit: predictions.loss_limit ?? undefined,
-    },
+    ...predictions,
+    filter: predictions.filter ?? undefined,
+    min_odds: predictions.min_odds ?? undefined,
+    loss_limit: predictions.loss_limit ?? undefined,
   };
 };
 
+// ! A file of `CHANNEL_BETS_VERSION` read as named strategies, the way the core turned its own
+// (`predictions/upgrade.rs`): channels with the very same settings share one, and one the account
+// has already keeps its place and its bets.
+class ChannelBets {
+  strategies: BetStrategyType[] = [];
+  #own: ChannelPointsSettingsType;
+  #fresh: BetStrategyType;
+
+  constructor(own: ChannelPointsSettingsType, fresh: BetStrategyType) {
+    this.#own = own;
+    this.#fresh = fresh;
+  }
+
+  // ! `listed`: what the channel has already, never twice the same one.
+  #place(strategy: BetStrategyType, listed: readonly string[]): string {
+    const same = (one: BetStrategyType): boolean =>
+      one.real === strategy.real &&
+      !listed.includes(one.id) &&
+      sameValue(one.predictions, strategy.predictions) &&
+      (strategy.real || (one.name === strategy.name && one.balance === strategy.balance));
+    const taken = this.strategies.find(same);
+
+    if (taken) {
+      return taken.id;
+    }
+
+    const placed = jsonCopy(this.#own.strategies.find(same) ?? strategy);
+
+    this.strategies.push(placed);
+
+    return placed.id;
+  }
+
+  // ! What the file does not say of a channel the account lists stays its own.
+  idsOf(holder: ChannelBetsType, own: { strategies: string[] } | undefined): string[] {
+    const off = { ...this.#fresh.predictions, enabled: false };
+    const real = own && realStrategyOf(this.#own, own);
+    const bets = holder.predictions && complete(real?.predictions ?? off, holder.predictions);
+    const told = bets ? { ...this.#fresh, id: randomId(), real: true, predictions: bets } : real;
+    const tried =
+      holder.virtual_strategies?.map((strategy) => ({
+        ...strategy,
+        real: false,
+        predictions: complete(this.#fresh.predictions, strategy.predictions),
+      })) ?? (own ? virtualStrategiesOf(this.#own, own) : []);
+    const listed: string[] = [];
+
+    // ! Never touched and off, it says nothing.
+    if (told && (told.predictions.enabled || !sameValue(told.predictions, off))) {
+      listed.push(this.#place(told, listed));
+    }
+
+    for (const strategy of tried) {
+      listed.push(this.#place(strategy, listed));
+    }
+
+    return listed;
+  }
+}
+
 // ! A file names its channels by their login alone.
-const addable = <T extends { login: string }>(account: AccountSnapshotType, streamers: T[]): T[] =>
+const addable = <T extends { login: string }>(account: ChannelOwnerType, streamers: T[]): T[] =>
   withoutOwnChannel(account, streamers, () => undefined);
+
+const pointsRead = (
+  account: ChannelOwnerType,
+  read: Partial<FileChannelPointsType>,
+  { newStreamer, newStrategy }: NewOnesType,
+): ChannelPointsSettingsType => {
+  const own = jsonCopy(account.settings.channel_points);
+
+  if (!read.streamers) {
+    return own;
+  }
+
+  const former = read.strategies ? null : new ChannelBets(own, newStrategy);
+
+  const taken = <T extends { strategies: string[] }>(
+    base: T,
+    from: (Partial<T> & ChannelBetsType) | undefined,
+    held: { strategies: string[] } | undefined,
+  ): T => {
+    const { predictions, virtual_strategies, ...options } = from ?? {};
+    const said = options as Partial<T>;
+
+    return {
+      ...base,
+      ...said,
+      ...(former && { strategies: former.idsOf({ predictions, virtual_strategies }, held) }),
+    };
+  };
+
+  const streamers = addable(account, read.streamers).map((streamer) => {
+    const held = own.streamers.find(({ login }) => login === streamer.login);
+
+    return taken(held ?? newStreamer, streamer, held);
+  });
+  const options = taken(
+    own.follow_sync.options,
+    read.follow_sync?.options,
+    own.follow_sync.options,
+  );
+
+  const points: ChannelPointsSettingsType = {
+    ...own,
+    ...read,
+    streamers,
+    follow_sync: { ...own.follow_sync, ...read.follow_sync, options },
+    strategies:
+      former?.strategies ??
+      (read.strategies ?? []).map((strategy) => ({
+        ...newStrategy,
+        ...strategy,
+        predictions: complete(
+          own.strategies.find(({ id }) => id === strategy.id)?.predictions ??
+            newStrategy.predictions,
+          strategy.predictions,
+        ),
+      })),
+  };
+
+  // ! A file of before the strategies had names was matched channel by channel.
+  return former ? points : withOwnStrategies(own.strategies, points);
+};
+
+// ! A setting this version does not have is left out: the core refuses one it does not know.
+const dropsRead = (
+  own: AccountSettingsType["drops"],
+  file: Partial<AccountSettingsType["drops"]>,
+): AccountSettingsType["drops"] => ({
+  ...own,
+  ...Object.fromEntries(Object.entries(file).filter(([key]) => key in own)),
+});
 
 // ! What a file does not hold, a part left out or a setting added since, stays the account's own.
 const imported = (
-  account: AccountSnapshotType,
+  account: ChannelOwnerType,
   entry: SettingsFileEntryType,
-  newStreamer: StreamerSettingsType,
+  fresh: NewOnesType,
 ): AccountSettingsType => {
   const own = jsonCopy(account.settings);
   const file = withoutOwnData(entry.settings);
-  const read: Partial<FileChannelPointsType> = file.channel_points ?? {};
-  const listed = read.streamers ? addable(account, read.streamers) : own.channel_points.streamers;
-  const points = {
-    ...own.channel_points,
-    ...read,
-    streamers: listed.map((streamer) =>
-      complete(
-        own.channel_points.streamers.find(({ login }) => login === streamer.login) ?? newStreamer,
-        streamer,
-      ),
-    ),
-    follow_sync: {
-      ...own.channel_points.follow_sync,
-      ...read.follow_sync,
-      options: complete(own.channel_points.follow_sync.options, read.follow_sync?.options),
-    },
-  };
+  const points = pointsRead(account, file.channel_points ?? {}, fresh);
   const farm = {
     ...own.farm,
     ...file.farm,
@@ -289,7 +438,7 @@ const imported = (
   return {
     ...own,
     ...file,
-    ...(file.drops && { drops: { ...own.drops, ...file.drops } }),
+    ...(file.drops && { drops: dropsRead(own.drops, file.drops) }),
     channel_points: points,
     farm,
     exclusions: { ...own.exclusions, ...file.exclusions },
@@ -305,33 +454,106 @@ const sameSettings = (a: AccountSettingsType, b: AccountSettingsType): boolean =
   return sameValue(left, right);
 };
 
-// ! One account in the file goes to every target; several go each to the target of its login.
-export const planSettingsImport = (
-  text: string,
-  targets: AccountSnapshotType[],
-  // ! What an older file does not say of a channel the account does not list yet: the core's own.
-  newStreamer: StreamerSettingsType,
-): SettingsImportPlanType => {
+type ReadFileType =
+  | { problem: UnusableFileProblem }
+  | { problem: null; version: number; file: Record<string, unknown> };
+
+const readFile = (text: string): ReadFileType => {
   let parsed: unknown;
 
   try {
     parsed = JSON.parse(text);
   } catch (e: unknown) {
-    return { problem: SettingsFileProblem.NOT_JSON };
+    // ! Cut short on its way, it still says whose it is.
+    return {
+      problem: text.includes(coreLimits().accounts_file_kind)
+        ? AccountsFileProblem.DAMAGED
+        : AccountsFileProblem.NOT_JSON,
+    };
   }
 
-  if (
-    !isRecord(parsed) ||
-    parsed.kind !== SETTINGS_FILE_KIND ||
-    parsed.version !== SETTINGS_FILE_VERSION
-  ) {
-    return { problem: SettingsFileProblem.NOT_OURS };
+  if (!isRecord(parsed) || parsed.kind !== coreLimits().accounts_file_kind) {
+    return { problem: AccountsFileProblem.NOT_OURS };
   }
 
-  const entries = entriesIn(parsed);
+  const { version } = parsed;
+
+  if (typeof version !== "number" || version < CHANNEL_BETS_VERSION) {
+    return { problem: AccountsFileProblem.NOT_OURS };
+  }
+
+  return version > coreLimits().accounts_file_version
+    ? { problem: AccountsFileProblem.NEWER }
+    : { problem: null, version, file: parsed };
+};
+
+// ! With the accounts' sign-in: only the app opens it (`openAccountsFile`), as it may be protected.
+// Older apps know no such version and refuse the file whole.
+export const holdsSignIns = (text: string): boolean => {
+  const read = readFile(text);
+
+  return read.problem === null && read.version === coreLimits().accounts_file_version;
+};
+
+// ! What an account holds once a file's settings are in.
+const settingsWith = (
+  account: ChannelOwnerType,
+  entry: SettingsFileEntryType,
+  fresh: NewOnesType,
+): AccountSettingsType => {
+  const settings = imported(account, entry, fresh);
+
+  if (entry.settings.channel_points) {
+    fromElsewhere(settings);
+  }
+
+  return settings;
+};
+
+// ! The file as the app opened it, each account to the one of the same id: `null` when its settings
+// are damaged. `newAccount`: what one not here yet starts with.
+export const planAccountsImport = (
+  accounts: unknown,
+  signIns: FileSignInType[],
+  newAccount: AccountSettingsType,
+  accountsHere: AccountSnapshotType[],
+  fresh: NewOnesType,
+): AccountsImportPlanType | null => {
+  const entries = entriesIn({ accounts });
 
   if (!entries) {
-    return { problem: SettingsFileProblem.DAMAGED };
+    return null;
+  }
+
+  return {
+    parts: partsIn(entries),
+    rows: signIns.map((signIn) => {
+      const here = accountsHere.find((a) => a.id === signIn.id) ?? null;
+      const account = here ?? { id: signIn.id, login: signIn.login, settings: newAccount };
+      const entry = entries.find(({ login }) => login === signIn.login);
+      const settings = entry ? settingsWith(account, entry, fresh) : account.settings;
+
+      return { signIn, here, settings, changes: !sameSettings(account.settings, settings) };
+    }),
+  };
+};
+
+// ! One account in the file goes to every target; several go each to the target of its login.
+export const planSettingsImport = (
+  text: string,
+  targets: AccountSnapshotType[],
+  fresh: NewOnesType,
+): SettingsImportPlanType => {
+  const read = readFile(text);
+
+  if (read.problem !== null) {
+    return read;
+  }
+
+  const entries = entriesIn(read.file);
+
+  if (!entries) {
+    return { problem: AccountsFileProblem.DAMAGED };
   }
 
   const pairs =
@@ -347,16 +569,13 @@ export const planSettingsImport = (
     problem: null,
     parts: partsIn(entries),
     rows: pairs.map(({ account, entry }) => {
-      const settings = imported(account, entry, newStreamer);
+      const settings = settingsWith(account, entry, fresh);
       const listed = entry.settings.channel_points?.streamers ?? [];
-
-      if (entry.settings.channel_points) {
-        fromElsewhere(settings);
-      }
 
       return {
         account,
         source: entry.display_name,
+        named: entry.login === account.login,
         settings,
         changes: !sameSettings(account.settings, settings),
         ownLeftOut: addable(account, listed).length < listed.length,

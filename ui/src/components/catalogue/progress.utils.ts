@@ -1,4 +1,6 @@
-import { relativeTime } from "../../lib/time/time.utils";
+import { accountUnread } from "../../lib/accounts/places.utils";
+import { formatDate, relativeTime } from "../../lib/time/time.utils";
+import { PLATFORM_PLACES } from "../../platform/page-views";
 import { t } from "../../lib/i18n/i18n.svelte";
 import { strong } from "../../lib/text.utils";
 import type { IconName } from "../../lib/icons.constants";
@@ -18,7 +20,7 @@ type ProgressBadgeType = {
   text: () => string;
   meaning: BadgeMeaning;
   icon?: IconName;
-  hint?: (entry: AccountProgressType, now: number) => string;
+  hint?: (entry: AccountProgressType, now: number) => string | undefined;
 };
 
 export const PROGRESS_BADGES: Record<ProgressState, ProgressBadgeType> = {
@@ -46,6 +48,34 @@ export const PROGRESS_BADGES: Record<ProgressState, ProgressBadgeType> = {
   [ProgressState.IGNORED]: IGNORED_VIEW,
   [ProgressState.CLAIMED]: CLAIMED_VIEW,
   [ProgressState.OWNED]: OWNED_VIEW,
+  [ProgressState.ENDED]: {
+    text: () => t.badge_progress_ended(),
+    meaning: BadgeMeaning.OFF,
+    hint: ({ absence }) =>
+      t.badge_hint_progress_ended({ date: strong(formatDate(absence?.at ?? "", false)) }),
+  },
+  [ProgressState.UPCOMING]: {
+    text: () => t.badge_progress_upcoming(),
+    meaning: BadgeMeaning.PENDING,
+    hint: ({ absence }) =>
+      t.badge_hint_progress_upcoming({ date: strong(formatDate(absence?.at ?? "", false)) }),
+  },
+  [ProgressState.UNREAD]: {
+    text: () => t.badge_progress_unread(),
+    meaning: BadgeMeaning.OFF,
+    hint: ({ account }) => accountUnread(account, PLATFORM_PLACES) ?? undefined,
+  },
+  [ProgressState.NEEDS_BADGE]: {
+    text: () => t.badge_progress_needs_badge(),
+    meaning: BadgeMeaning.ATTENTION,
+    hint: ({ absence }) =>
+      t.badge_hint_progress_needs_badge({ badge: strong(absence?.badge ?? "") }),
+  },
+  [ProgressState.NEEDS_SUB]: {
+    text: () => t.campaign_progress_sub_required(),
+    meaning: BadgeMeaning.ATTENTION,
+    hint: () => t.badge_hint_sub_only(),
+  },
   [ProgressState.NOT_OFFERED]: {
     text: () => t.badge_progress_not_offered(),
     meaning: BadgeMeaning.OFF,

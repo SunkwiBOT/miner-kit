@@ -4,18 +4,20 @@ export enum ButtonVariant {
   DANGER = "DANGER",
   OUTLINE = "OUTLINE",
   GHOST = "GHOST",
+  DANGER_OUTLINE = "DANGER_OUTLINE",
   DANGER_GHOST = "DANGER_GHOST",
 }
 
 export const BUTTON_VARIANTS: Record<
   ButtonVariant,
-  "default" | "outline" | "ghost" | "destructive" | "destructive-ghost"
+  "default" | "outline" | "ghost" | "destructive" | "destructive-outline" | "destructive-ghost"
 > = {
   [ButtonVariant.DEFAULT]: "outline",
   [ButtonVariant.PRIMARY]: "default",
   [ButtonVariant.DANGER]: "destructive",
   [ButtonVariant.OUTLINE]: "outline",
   [ButtonVariant.GHOST]: "ghost",
+  [ButtonVariant.DANGER_OUTLINE]: "destructive-outline",
   [ButtonVariant.DANGER_GHOST]: "destructive-ghost",
 };
 
@@ -25,6 +27,7 @@ export const BUTTON_VARIANT_CLASSES: Record<ButtonVariant, string> = {
   [ButtonVariant.DANGER]: "",
   [ButtonVariant.OUTLINE]: "",
   [ButtonVariant.GHOST]: "text-muted-foreground",
+  [ButtonVariant.DANGER_OUTLINE]: "",
   [ButtonVariant.DANGER_GHOST]: "",
 };
 

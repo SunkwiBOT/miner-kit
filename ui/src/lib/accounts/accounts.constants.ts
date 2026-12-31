@@ -1,6 +1,4 @@
-import { PredictionOption } from "./predictions.constants";
 import { RouteParam } from "../state/routes.constants";
-import { PlatformStreamerOption } from "../../platform/streamer-options";
 import type { TabGroupType } from "../state/tabs.utils";
 
 export enum ImportSource {
@@ -41,11 +39,6 @@ export enum SetupSource {
 export const PROXY_CREDENTIALS_MASK = "•••";
 
 export const GROUP_CHIPS_MAX = 16;
-
-// ! The platform's own options, then the bet ones: the enum order is the copy order.
-export const StreamerOption = { ...PlatformStreamerOption, ...PredictionOption } as const;
-
-export type StreamerOption = (typeof StreamerOption)[keyof typeof StreamerOption];
 
 export enum SetupEnd {
   START = "START",

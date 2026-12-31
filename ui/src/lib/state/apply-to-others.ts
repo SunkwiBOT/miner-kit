@@ -29,6 +29,8 @@ export const CHANGES_TO_OTHERS: Record<ChangeKind, ApplyToOthers> = {
   [ChangeKind.STREAMERS_EDITED]: ApplyToOthers.BEHAVIOUR,
   [ChangeKind.STREAMERS_REMOVED]: ApplyToOthers.OWN_DATA,
   [ChangeKind.STREAMERS_IMPORTED]: ApplyToOthers.OWN_DATA,
+  [ChangeKind.STRATEGY_SAVED]: ApplyToOthers.BEHAVIOUR,
+  [ChangeKind.STRATEGY_REMOVED]: ApplyToOthers.OWN_DATA,
   [ChangeKind.COPIED_DROPS]: ApplyToOthers.CHOSEN_ACCOUNTS,
   [ChangeKind.COPIED_POINTS]: ApplyToOthers.CHOSEN_ACCOUNTS,
   [ChangeKind.CAMPAIGN_MOVED]: ApplyToOthers.BEHAVIOUR,

@@ -7,6 +7,7 @@
   import { t } from "../../../lib/i18n/i18n.svelte";
   import { IconName } from "../../../lib/icons.constants";
   import { asOptions, asStreamer, setFollowOptions } from "../../../lib/points/follow-sync.utils";
+  import { bringStrategies } from "../../../lib/points/strategies";
   import { updateAccountSettings } from "../../../lib/state/account-settings.svelte";
   import { accountChange, changedWhenSaved } from "../../../lib/state/bulk.svelte";
   import { ChangeKind } from "../../../lib/state/state.constants";
@@ -14,6 +15,7 @@
   import TextButton from "../../ui/TextButton.svelte";
   import { ButtonSize, ButtonType, ButtonVariant } from "../../ui/button.constants";
   import FollowedOptions from "../FollowedOptions.svelte";
+  import StrategyPicks from "./StrategyPicks.svelte";
 
   // ! The options of the channels « Add the channels I follow » adds, in the form of a channel's own.
   type FollowOptionsDialogPropsType = {
@@ -45,6 +47,7 @@
     if (draft) {
       const options = asOptions($state.snapshot(draft));
       const synced = $state.snapshot(account.follow_sync.channels);
+      const strategies = $state.snapshot(account.settings.channel_points.strategies);
 
       void changedWhenSaved(
         updateAccountSettings(account.id, (settings) =>
@@ -52,7 +55,11 @@
         ),
         account.id,
         accountChange(ChangeKind.SETTINGS),
-        (settings, target) => setFollowOptions(settings, target.follow_sync.channels, options),
+        (settings, target) =>
+          setFollowOptions(settings, target.follow_sync.channels, {
+            ...options,
+            strategies: bringStrategies(settings, strategies, options.strategies),
+          }),
       );
     }
 
@@ -72,7 +79,17 @@
 >
   <div class="flex flex-col gap-4">
     <p class="text-hint text-muted-foreground">{t.follow_sync_options_hint()}</p>
-    {#if draft}<FollowedOptions bind:options={draft} />{/if}
+    {#if draft}
+      {@const held = draft}
+      <FollowedOptions bind:options={draft}>
+        {#snippet beside()}
+          <StrategyPicks
+            strategies={account.settings.channel_points.strategies}
+            bind:picked={held.strategies}
+          />
+        {/snippet}
+      </FollowedOptions>
+    {/if}
   </div>
   {#snippet footer()}
     <TextButton

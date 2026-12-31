@@ -50,6 +50,8 @@ const CHANGE_TITLES: Record<ChangeKind, () => string> = {
   [ChangeKind.STREAMERS_EDITED]: () => t.change_streamers_edited(),
   [ChangeKind.STREAMERS_REMOVED]: () => t.change_streamers_removed(),
   [ChangeKind.STREAMERS_IMPORTED]: () => t.change_streamers_imported(),
+  [ChangeKind.STRATEGY_SAVED]: () => t.change_strategy_saved(),
+  [ChangeKind.STRATEGY_REMOVED]: () => t.change_strategy_removed(),
   [ChangeKind.COPIED_DROPS]: () => t.change_copied_drops(),
   [ChangeKind.COPIED_POINTS]: () => t.change_copied_points(),
   [ChangeKind.CAMPAIGN_MOVED]: () => t.change_campaign_moved(),
@@ -210,6 +212,20 @@ export const streamerChange = (
   kind: StreamerChangeKind,
   streamer: TextPersonType,
 ): ChangeToastType => ({ kind, describe: STREAMER_DETAILS[kind], people: [streamer] });
+
+export const strategyChange = (
+  kind: ChangeKind.STRATEGY_SAVED | ChangeKind.STRATEGY_REMOVED,
+  name: string,
+): ChangeToastType => ({
+  kind,
+  describe: (accounts) => {
+    const said = { name: strong(name), account: peopleMarkers(0, accounts) };
+
+    return kind === ChangeKind.STRATEGY_SAVED
+      ? t.change_strategy_saved_detail(said)
+      : t.change_strategy_removed_detail(said);
+  },
+});
 
 export const streamerMoved = (streamer: TextPersonType, index: number): ChangeToastType => ({
   kind: ChangeKind.STREAMER_MOVED,

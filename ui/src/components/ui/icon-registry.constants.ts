@@ -68,6 +68,8 @@ import PlusIcon from "@lucide/svelte/icons/plus";
 import RadioIcon from "@lucide/svelte/icons/radio";
 import RotateCcwClockIcon from "@lucide/svelte/icons/rotate-ccw-clock";
 import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
+import SaveIcon from "@lucide/svelte/icons/save";
+import Undo2Icon from "@lucide/svelte/icons/undo-2";
 import RotateCwIcon from "@lucide/svelte/icons/rotate-cw";
 import SearchIcon from "@lucide/svelte/icons/search";
 import SettingsIcon from "@lucide/svelte/icons/settings";
@@ -126,6 +128,8 @@ export const ICONS: Record<IconName, LucideIconType | IconDrawingType> = {
   [IconName.CODE]: CodeIcon,
   [IconName.CODE_BLOCK]: SquareCodeIcon,
   [IconName.UNDO]: RotateCcwIcon,
+  [IconName.UNDO_CHANGES]: Undo2Icon,
+  [IconName.SAVE]: SaveIcon,
   [IconName.MAXIMIZE]: Maximize2Icon,
   [IconName.ZOOM_OUT]: ZoomOutIcon,
   [IconName.TRASH]: TrashIcon,

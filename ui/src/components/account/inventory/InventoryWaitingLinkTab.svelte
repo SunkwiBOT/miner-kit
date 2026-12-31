@@ -7,6 +7,7 @@
   import { refreshWhenBack } from "../../../lib/accounts/refresh.utils";
   import { t } from "../../../lib/i18n/i18n.svelte";
   import { categoryLine, lineCategories } from "../../../lib/catalogue/categories.utils";
+  import ActionButton from "../../ui/ActionButton.svelte";
   import EmptyState from "../../ui/EmptyState.svelte";
   import ExternalButton from "../../ui/ExternalButton.svelte";
   import List from "../../ui/List.svelte";
@@ -18,21 +19,26 @@
   import { IconName } from "../../../lib/icons.constants";
   import { ThumbSize } from "../../ui/picture.constants";
   import { followCampaignLink } from "../../../lib/links/links.utils";
-  import { campaignLinkUrl } from "../../../platform/campaigns";
+  import { campaignLinkUrl, claimAskingLink } from "../../../platform/campaigns";
 
   type InventoryWaitingLinkTabPropsType = {
     account: AccountSnapshotType;
     waitingLink: RewardType[];
+    claiming: string | null;
+    onclaim: (instanceId: string) => void;
     onopen: (campaign: CampaignType) => void;
   };
 
-  let { account, waitingLink, onopen }: InventoryWaitingLinkTabPropsType = $props();
+  let { account, waitingLink, claiming, onclaim, onopen }: InventoryWaitingLinkTabPropsType =
+    $props();
+
+  const asking = $derived(claimAskingLink(account));
 </script>
 
 <Panel
   title={t.inventory_waiting_link()}
   count={waitingLink.length}
-  description={t.badge_hint_not_linked()}
+  description={asking ?? t.badge_hint_not_linked()}
 >
   {#if waitingLink.length === 0}
     <EmptyState
@@ -47,6 +53,7 @@
           categories={lineCategories(item.campaign.category)}
           onopen={() => onopen(item.campaign)}
           muted={false}
+          stackTrailing={asking !== null}
         >
           {#snippet lead()}<RewardThumb {item} size={ThumbSize.MD} />{/snippet}
           {#snippet trailing()}
@@ -71,6 +78,20 @@
                 type={ButtonType.BUTTON}
                 disabled={true}
                 reason={t.campaign_link_none()}
+              />
+            {/if}
+            {#if asking && item.drop.instance_id}
+              {@const instanceId = item.drop.instance_id}
+              <ActionButton
+                icon={IconName.GIFT}
+                label={t.reward_claim()}
+                busyLabel={t.campaign_claiming()}
+                busy={claiming === instanceId}
+                disabled={claiming !== null && claiming !== instanceId}
+                variant={ButtonVariant.PRIMARY}
+                size={ButtonSize.SM}
+                type={ButtonType.BUTTON}
+                onclick={() => onclaim(instanceId)}
               />
             {/if}
           {/snippet}

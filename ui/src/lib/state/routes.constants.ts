@@ -31,6 +31,9 @@ export enum RouteParam {
   FACET = "facet",
   CLAIMED_SORT = "claimed-sort",
   STRATEGY_SORT = "strategy-sort",
+  STRATEGY = "strategy",
+  // ! The bets shown: with real points, or with virtual ones.
+  POINTS = "points",
   // ! A list's search text: in the address only, never kept for a next visit.
   SEARCH = "search",
 }
@@ -95,7 +98,7 @@ export enum AccountPointsTab {
   STREAMERS = "streamers",
   // ! The viewing order.
   RULES = "rules",
-  VIRTUAL = "virtual",
+  BETS = "bets",
   EXCLUSIONS = "exclusions",
 }
 
@@ -104,7 +107,7 @@ export const ACCOUNT_POINTS_TAB_PARAM: TabGroupType<AccountPointsTab> = {
   slugs: {
     [AccountPointsTab.STREAMERS]: AccountPointsTab.STREAMERS,
     [AccountPointsTab.RULES]: AccountPointsTab.RULES,
-    [AccountPointsTab.VIRTUAL]: AccountPointsTab.VIRTUAL,
+    [AccountPointsTab.BETS]: AccountPointsTab.BETS,
     [AccountPointsTab.EXCLUSIONS]: AccountPointsTab.EXCLUSIONS,
   },
 };
@@ -162,6 +165,7 @@ export enum AccountSettingRow {
   SKIP_UNFINISHABLE = "skip_unfinishable",
   PREDICTION_HISTORY = "prediction_history",
   PREDICTION_DETAILS = "prediction_details",
+  PREDICTION_EXCEPT = "prediction_except",
   PREDICTION_RETENTION = "prediction_retention",
 }
 

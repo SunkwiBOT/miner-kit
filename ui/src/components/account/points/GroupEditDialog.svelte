@@ -1,8 +1,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
 
-  import { GROUP_CHIPS_MAX, type StreamerOption } from "../../../lib/accounts/accounts.constants";
-  import { differingOptions, mixedOptions, withParts } from "../../../lib/accounts/options.utils";
+  import { GROUP_CHIPS_MAX } from "../../../lib/accounts/accounts.constants";
+  import { differingOptions, mixedOptions } from "../../../lib/accounts/options.utils";
+  import type { StreamerOption } from "../../../platform/streamer-options";
   import type { AccountSnapshotType } from "../../../lib/bindings/AccountSnapshotType";
   import type { ChannelType } from "../../../lib/bindings/ChannelType";
   import type { StreamerSettingsType } from "../../../lib/bindings/StreamerSettingsType";
@@ -58,7 +59,7 @@
   const shownMixed = $derived(mixed.filter((option) => !touched.includes(option)));
 
   const touch = (option: StreamerOption): void => {
-    touched = [...new Set([...touched, ...withParts(option)])];
+    touched = [...new Set([...touched, option])];
   };
 
   const changes = $derived.by((): StreamerOption[] => {

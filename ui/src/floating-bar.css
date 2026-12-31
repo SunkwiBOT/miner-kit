@@ -1,0 +1,222 @@
+/* ! The bar that floats at a page's bottom (`FloatingBar`). At rest nothing moves; each light is a layer
+   drawn once whose `opacity` and `transform` alone change. Its content is laid out at once at its new
+   size (`--save-bar-content-*`); what is drawn, the frame, goes there from where it is
+   (`--save-bar-width`, `--save-bar-height`), its corners and glow true to its shape at every frame.
+   Each app's theme gives its light: `--save-bar-glow`, `--save-bar-spark` and their strengths. */
+@property --save-bar-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --save-bar-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+[data-floating-bar] {
+  --save-bar-ease: cubic-bezier(0.32, 0.72, 0, 1);
+
+  isolation: isolate;
+  transition:
+    --save-bar-width 420ms var(--save-bar-ease),
+    --save-bar-height 420ms var(--save-bar-ease),
+    opacity 150ms ease-out,
+    translate 150ms ease-out;
+  animation: floating-bar-open 350ms cubic-bezier(0.2, 0, 0, 1);
+
+  &[data-phase="closed"] {
+    opacity: 0;
+    translate: 0 0.75rem;
+
+    * {
+      pointer-events: none;
+    }
+  }
+}
+
+@keyframes floating-bar-open {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem);
+  }
+}
+
+[data-bar="frame"] {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - var(--save-bar-width) / 2);
+  z-index: -1;
+  width: var(--save-bar-width);
+  height: var(--save-bar-height);
+  contain: layout;
+  pointer-events: none;
+
+  :is(&, [data-bar="edge"]) > * {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+  }
+}
+
+[data-bar="face"] {
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--save-bar-glow) 6%, var(--popover));
+  box-shadow: 0 0.875rem 1.75rem -0.625rem rgb(0 0 0 / var(--save-bar-shade, 45%));
+}
+
+/* ! Held by the frame"s edges while it moves. */
+[data-bar="words"] {
+  translate: calc((var(--save-bar-content-width) - var(--save-bar-width)) / 2)
+    calc(var(--save-bar-content-height) - var(--save-bar-height));
+}
+
+[data-bar="actions"] {
+  translate: calc((var(--save-bar-width) - var(--save-bar-content-width)) / 2);
+}
+
+@container (width >= 40rem) {
+  [data-bar="words"] {
+    translate: calc((var(--save-bar-content-width) - var(--save-bar-width)) / 2)
+      calc((var(--save-bar-content-height) - var(--save-bar-height)) / 2);
+  }
+
+  [data-bar="actions"] {
+    translate: calc((var(--save-bar-width) - var(--save-bar-content-width)) / 2)
+      calc((var(--save-bar-content-height) - var(--save-bar-height)) / 2);
+  }
+}
+
+/* ! What leaves fades first, what comes next waits for its room. */
+[data-floating-bar] :is([data-bar="words"], [data-bar="actions"]) {
+  &[data-arriving] {
+    animation: floating-bar-arrive 180ms ease-out 120ms backwards;
+  }
+
+  &[data-leaving] {
+    opacity: 0;
+    transition: opacity 110ms linear;
+  }
+}
+
+/* ! One word alone comes in at once, where it will rest: the frame closes around it and is never empty. */
+[data-floating-bar] [data-bar="words"][data-alone] {
+  translate: none;
+  animation: floating-bar-arrive-alone 200ms ease-out;
+}
+
+@keyframes floating-bar-arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes floating-bar-arrive-alone {
+  from {
+    opacity: 0.25;
+  }
+}
+
+[data-bar="glow"] {
+  --glow: var(--save-bar-glow);
+
+  opacity: 0;
+  box-shadow:
+    0 0 0 1px rgb(from var(--glow) r g b / 90%),
+    0 0 14px 1px rgb(from var(--glow) r g b / 62%),
+    0 2px 44px 6px rgb(from var(--glow) r g b / 42%);
+  transition: opacity 450ms cubic-bezier(0.2, 0, 0, 1);
+
+  &[data-glow="strong"] {
+    box-shadow:
+      0 0 0 1.5px var(--glow),
+      0 0 22px 4px rgb(from var(--glow) r g b / 80%),
+      0 0 80px 16px rgb(from var(--glow) r g b / 50%);
+  }
+
+  &[data-glow="saved"] {
+    --glow: var(--success-emphasis);
+  }
+
+  &[data-glow="failed"] {
+    --glow: var(--destructive);
+  }
+}
+
+[data-floating-bar]:is([data-phase="open"], [data-phase="asked"], [data-phase="saving"])
+  [data-bar="glow"][data-glow="rest"] {
+  opacity: calc(var(--save-bar-glow-strength) * 0.42);
+}
+
+[data-floating-bar][data-phase="asked"] [data-bar="glow"][data-glow="strong"] {
+  opacity: var(--save-bar-glow-strength);
+}
+
+[data-floating-bar][data-phase="saved"] [data-bar="glow"][data-glow="saved"],
+[data-floating-bar][data-phase="failed"] [data-bar="glow"][data-glow="failed"] {
+  opacity: 0.64;
+}
+
+[data-bar="frame"] > [data-bar="edge"] {
+  inset: -1.5px;
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+
+[data-bar="edge"] > [data-bar="line"] {
+  border-radius: 0;
+  background: var(--save-bar-glow);
+  opacity: var(--save-bar-line-strength);
+  transition: opacity 450ms cubic-bezier(0.2, 0, 0, 1);
+
+  [data-floating-bar]:is([data-phase="saved"], [data-phase="failed"]) & {
+    opacity: 0;
+  }
+}
+
+/* ! The light that turns: its carrier is as large as the bar, so 100 % is the next corner. */
+[data-bar="light"] {
+  opacity: 0;
+  transition: opacity 300ms ease-out;
+
+  [data-bar="frame"][data-turning] & {
+    opacity: 1;
+  }
+
+  > span {
+    position: absolute;
+    inset: 0;
+
+    &::before {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 8.75rem;
+      height: 8.75rem;
+      background: radial-gradient(
+        closest-side,
+        rgb(from var(--save-bar-glow) r g b / 55%),
+        rgb(from var(--save-bar-glow) r g b / 20%) 45%,
+        transparent
+      );
+      content: "";
+      translate: -50% -50%;
+    }
+  }
+
+  [data-bar="edge"] > & {
+    border-radius: 0;
+
+    > span::before {
+      width: 13.75rem;
+      height: 13.75rem;
+      background: radial-gradient(
+        closest-side,
+        var(--save-bar-spark) 14%,
+        var(--save-bar-glow) 38%,
+        transparent
+      );
+    }
+  }
+}

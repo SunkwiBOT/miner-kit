@@ -99,7 +99,7 @@
         <TextButton
           label={t.avatar_reset()}
           icon={IconName.UNDO}
-          variant={ButtonVariant.GHOST}
+          variant={ButtonVariant.OUTLINE}
           size={ButtonSize.MD}
           type={ButtonType.BUTTON}
           disabled={saving}

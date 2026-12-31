@@ -5,12 +5,10 @@ import { SvelteMap } from "svelte/reactivity";
 import type { AccountSettingsType } from "../bindings/AccountSettingsType";
 import type { AccountSnapshotType } from "../bindings/AccountSnapshotType";
 import { sameValue } from "../compare.utils";
-import { t } from "../i18n/i18n.svelte";
 import { ACCOUNT_FIELDS_TO_OTHERS, offeredToOthers } from "./apply-to-others";
 import { accountChange, changed } from "./bulk.svelte";
-import { type AccountField, ChangeKind, type Page, ToastKind } from "./state.constants";
+import { type AccountField, ChangeKind, type Page } from "./state.constants";
 import { updateAccountSettings } from "./account-settings.svelte";
-import { toast } from "./toasts";
 
 export type EditType<T> = (settings: T) => void;
 
@@ -76,6 +74,14 @@ export const editsOf = (accountId: string, page: Page): AccountEditsType => {
   return edits;
 };
 
+// ! Changes waiting on any account's page, shown or not: gone with the dashboard's tab.
+export const editsWaiting = (accounts: AccountSnapshotType[]): boolean =>
+  accounts.some((account) =>
+    [...accountEdits].some(
+      ([key, edits]) => key.startsWith(`${account.id}:`) && edits.differ(account.settings),
+    ),
+  );
+
 export const saveAccountEdits = async (
   account: AccountSnapshotType,
   page: Page,
@@ -96,17 +102,13 @@ export const saveAccountEdits = async (
 
   const shared = entries.filter(([field]) => offeredToOthers(ACCOUNT_FIELDS_TO_OTHERS[field]));
 
-  if (shared.length === 0) {
-    toast(ToastKind.SUCCESS, t.common_saved());
-
-    return true;
+  if (shared.length > 0) {
+    changed([account.id], accountChange(ChangeKind.SETTINGS), (settings) => {
+      for (const [, change] of shared) {
+        change(settings);
+      }
+    });
   }
-
-  changed([account.id], accountChange(ChangeKind.SETTINGS), (settings) => {
-    for (const [, change] of shared) {
-      change(settings);
-    }
-  });
 
   return true;
 };

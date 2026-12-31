@@ -126,7 +126,6 @@
   --color-switch-unchecked: var(--switch-unchecked);
   --color-link: var(--link);
   --color-link-hover: var(--link-hover);
-  --color-unsaved: color-mix(in oklab, var(--primary) 16%, var(--popover));
   --color-primary-soft: color-mix(in oklab, var(--primary) 12%, var(--card));
   --color-sparkle: var(--sparkle);
   --color-sparkle-gold: var(--sparkle-gold);

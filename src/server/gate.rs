@@ -739,6 +739,25 @@ pub struct PasswordChange {
     pub next: String,
 }
 
+// ! Before what a session alone must not do, a dashboard left open being enough to hold one: its
+// password is given again, its tries counted like a sign-in's.
+pub async fn confirm_password<G: Gate>(
+    gate: &G,
+    client: ClientAddress,
+    lease: &SessionLease,
+    given: Option<&str>,
+) -> Result<(), Response> {
+    if !lease.by_cookie() {
+        return Ok(());
+    }
+
+    match try_password(gate, client, given.unwrap_or_default()).await {
+        Tried::Right(_) => Ok(()),
+        Tried::Wrong => Err(failure::<G>(G::WRONG_PASSWORD)),
+        Tried::LockedOut(retry_after) => Err(locked_out::<G>(retry_after)),
+    }
+}
+
 // ! Behind `require_session`. Every other sign-in ends: whoever knew the former password signs in
 // again with the new one.
 pub async fn change_password<G: Gate>(

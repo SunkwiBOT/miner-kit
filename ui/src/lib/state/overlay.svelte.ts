@@ -2,17 +2,26 @@
 // between `left` and `right`.
 export type ToastBandType = { top: number; left: number; right: number };
 
-export const overlay = $state({ bottom: 0, unsaved: false, toasts: null as ToastBandType | null });
+// ! `unsaved`: the page's changes wait for « Save ». `lost`: they go with the page once it is left.
+export const overlay = $state({
+  bottom: 0,
+  unsaved: false,
+  lost: false,
+  toasts: null as ToastBandType | null,
+});
 
 // ! A bar pinned to the window's bottom: the toasts and the menus keep clear of it while it shows.
-export const holdBottom = (element: HTMLElement): (() => void) => {
+// `holder`: the still element it rests at the bottom of, the bar itself moving as it opens.
+export const holdBottom = (holder: HTMLElement, bar: HTMLElement): (() => void) => {
   const measure = (): void => {
-    overlay.bottom = Math.max(0, window.innerHeight - element.getBoundingClientRect().top);
+    const under = window.innerHeight - holder.getBoundingClientRect().bottom;
+
+    overlay.bottom = Math.max(0, under + bar.offsetHeight);
   };
 
   const observer = new ResizeObserver(measure);
 
-  observer.observe(element);
+  observer.observe(bar);
   window.addEventListener("resize", measure);
   measure();
 

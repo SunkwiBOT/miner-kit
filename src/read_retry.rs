@@ -96,11 +96,11 @@ impl<C: Copy> ReadRetry<C> {
         });
     }
 
-    // ! How long it had been failing for, when that was long enough to be told.
+    // ! How long it had been failing for, once the log said so: at its second failure in a row.
     pub fn succeeded(&mut self, now: Instant) -> Option<Duration> {
         let lasted = self
             .streak
-            .filter(|_| self.lasts(now))
+            .filter(|streak| streak.failures > 1)
             .map(|streak| now.duration_since(streak.began));
 
         *self = Self {

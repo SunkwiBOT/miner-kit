@@ -165,6 +165,7 @@ impl Session {
             expires_at: self.expires_at,
             active_at: self.active_at.clone(),
             renewable: matches!(self.holder, Holder::Header(_)),
+            by_cookie: matches!(self.holder, Holder::Cookie(_)),
             token_id: match &self.holder {
                 Holder::Token(id) => Some(id.clone()),
                 Holder::Cookie(_) | Holder::Bearer | Holder::Header(_) => None,
@@ -182,6 +183,7 @@ pub struct SessionLease {
     // the UI quietly reconnect through the proxy, instead of showing a
     // sign-in screen like a real session end does.
     renewable: bool,
+    by_cookie: bool,
     // ! The `mkt_…` token that opened this session; `None` for the app's own
     // sign-in (password, cookie or trusted header).
     token_id: Option<Arc<str>>,
@@ -207,6 +209,12 @@ impl SessionLease {
 
     pub fn renewable(&self) -> bool {
         self.renewable
+    }
+
+    // ! Its password was given once, up to a month ago: any other sign-in proves itself with each
+    // request.
+    pub fn by_cookie(&self) -> bool {
+        self.by_cookie
     }
 
     pub fn token_id(&self) -> Option<&str> {

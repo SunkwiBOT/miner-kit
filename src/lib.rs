@@ -1,4 +1,5 @@
 pub mod account;
+pub mod accounts_file;
 pub mod balances;
 pub mod channel_breaks;
 pub mod chosen_avatar;

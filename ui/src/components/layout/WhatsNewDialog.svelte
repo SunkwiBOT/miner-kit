@@ -33,6 +33,7 @@
       since &&
       welcomeDone(snapshot) &&
       !app.loginDialog &&
+      !app.importDialog &&
       !app.accountDialog &&
       !app.feedbackDialog
     ) {

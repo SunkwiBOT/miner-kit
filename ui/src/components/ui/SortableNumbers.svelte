@@ -37,7 +37,7 @@
     </span>
     <TextButton
       label={t.common_cancel()}
-      icon={IconName.UNDO}
+      icon={IconName.UNDO_CHANGES}
       variant={ButtonVariant.GHOST}
       size={ButtonSize.SM}
       type={ButtonType.BUTTON}

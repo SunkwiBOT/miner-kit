@@ -1,8 +1,15 @@
+import { t } from "../../lib/i18n/i18n.svelte";
 import { RouteParam } from "../../lib/state/routes.constants";
 import type { TabGroupType } from "../../lib/state/tabs.utils";
 import type { StatsPeriodDaysType, StatsReasonToneType } from "./stats.types";
 
 export const STATS_PERIODS: StatsPeriodDaysType[] = [7, 30, 90];
+
+export const STATS_PERIOD_LABELS: Record<StatsPeriodDaysType, () => string> = {
+  7: () => t.stats_period_7(),
+  30: () => t.stats_period_30(),
+  90: () => t.stats_period_90(),
+};
 
 export const STATS_PERIOD_PARAM: TabGroupType<StatsPeriodDaysType> = {
   param: RouteParam.PERIOD,

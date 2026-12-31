@@ -8,6 +8,7 @@ use jiff::{SignedDuration, Timestamp};
 use rusqlite::params;
 use serde::Serialize;
 
+use super::bets::{self, Bet};
 use super::decision::MIN_PREDICTION_POINTS;
 use super::event::PredictionEvent;
 use super::history::BetResult;
@@ -63,6 +64,16 @@ pub struct BetChannel<'a> {
     pub login: &'a str,
 }
 
+// ! A real bet about to leave, by the strategy that decided it.
+#[derive(Debug, Clone, Copy)]
+pub struct Placing<'a> {
+    pub strategy_id: &'a str,
+    pub event: &'a PredictionEvent,
+    pub login: &'a str,
+    pub outcome_id: &'a str,
+    pub stake: i64,
+}
+
 #[derive(Debug, Clone)]
 struct Stake {
     channel_id: String,
@@ -72,6 +83,8 @@ struct Stake {
     placed_at: Timestamp,
     // ! The platform said it took it: before that, a request may have failed on the way.
     confirmed: bool,
+    // ! None for a bet of before the strategies kept their own.
+    strategy_id: Option<String>,
 }
 
 #[derive(Default)]
@@ -93,8 +106,12 @@ fn load_stakes(
 ) -> Result<HashMap<String, Stake>, DatabaseError> {
     let connection = database.connection();
     let mut statement = connection.prepare_cached(
-        "SELECT prediction_id, channel_id, channel, outcome, stake, placed_at, confirmed
-         FROM prediction_stake WHERE account_id = ?1",
+        "SELECT s.prediction_id, s.channel_id, s.channel, s.outcome, s.stake, s.placed_at,
+                s.confirmed,
+                (SELECT b.strategy_id FROM strategy_bet b
+                 WHERE b.account_id = s.account_id AND b.prediction_id = s.prediction_id AND b.real
+                   AND b.stake IS NOT NULL AND b.settled_at IS NULL)
+         FROM prediction_stake s WHERE s.account_id = ?1",
     )?;
     let stakes = statement
         .query_map([account_id], |row| {
@@ -107,6 +124,7 @@ fn load_stakes(
                     stake: row.get(4)?,
                     placed_at: Timestamp::from_millisecond(row.get(5)?).unwrap_or(Timestamp::MIN),
                     confirmed: row.get(6)?,
+                    strategy_id: row.get(7)?,
                 },
             ))
         })?
@@ -115,25 +133,108 @@ fn load_stakes(
     Ok(stakes)
 }
 
-// ! Both or neither: a stop between the two would count the same stake again.
+// ! All or nothing: a stop on the way would count the same stake again.
 fn write_settled(
     database: &impl Database,
     account_id: &str,
     event_id: &str,
-    channel_id: &str,
-    loss: Option<&ChannelLoss>,
+    result: Option<(BetResult, i64)>,
+    loss: Option<(&str, &ChannelLoss)>,
+    now: Timestamp,
 ) -> Result<(), DatabaseError> {
     let mut connection = database.connection();
     let transaction = connection.transaction()?;
 
-    if let Some(loss) = loss {
+    if let Some((channel_id, loss)) = loss {
         losses::save(&transaction, account_id, channel_id, loss)?;
     }
+
+    bets::settle_real(&transaction, account_id, event_id, result, now)?;
 
     transaction.execute(
         "DELETE FROM prediction_stake WHERE account_id = ?1 AND prediction_id = ?2",
         params![account_id, event_id],
     )?;
+    transaction.commit()?;
+
+    Ok(())
+}
+
+fn write_placing(
+    database: &impl Database,
+    account_id: &str,
+    placing: &Placing<'_>,
+    now: Timestamp,
+) -> Result<(), DatabaseError> {
+    let mut connection = database.connection();
+    let transaction = connection.transaction()?;
+
+    transaction.execute(
+        "INSERT OR REPLACE INTO prediction_stake
+             (account_id, prediction_id, channel_id, channel, outcome, stake, placed_at, confirmed)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 0
+         WHERE EXISTS (SELECT 1 FROM account WHERE id = ?1)",
+        params![
+            account_id,
+            placing.event.id,
+            placing.event.channel_id,
+            placing.login,
+            placing.outcome_id,
+            placing.stake,
+            now.as_millisecond()
+        ],
+    )?;
+    bets::write_bet(
+        &transaction,
+        account_id,
+        &Bet {
+            strategy_id: placing.strategy_id,
+            real: true,
+            channel: placing.login,
+            event: placing.event,
+            outcome_id: placing.outcome_id,
+            stake: placing.stake,
+        },
+        now,
+    )?;
+    transaction.commit()?;
+
+    Ok(())
+}
+
+fn write_confirmed(
+    database: &impl Database,
+    account_id: &str,
+    event_id: &str,
+    stake: i64,
+) -> Result<(), DatabaseError> {
+    let mut connection = database.connection();
+    let transaction = connection.transaction()?;
+
+    transaction.execute(
+        "UPDATE prediction_stake SET confirmed = 1, stake = ?3
+         WHERE account_id = ?1 AND prediction_id = ?2",
+        params![account_id, event_id, stake],
+    )?;
+    bets::write_stake(&transaction, account_id, event_id, stake)?;
+    transaction.commit()?;
+
+    Ok(())
+}
+
+fn forget_stake(
+    database: &impl Database,
+    account_id: &str,
+    event_id: &str,
+) -> Result<(), DatabaseError> {
+    let mut connection = database.connection();
+    let transaction = connection.transaction()?;
+
+    transaction.execute(
+        "DELETE FROM prediction_stake WHERE account_id = ?1 AND prediction_id = ?2",
+        params![account_id, event_id],
+    )?;
+    bets::forget_real(&transaction, account_id, event_id)?;
     transaction.commit()?;
 
     Ok(())
@@ -193,6 +294,11 @@ impl BettingDesk {
         self.stakes.contains_key(event_id)
     }
 
+    // ! The strategy whose bet on that prediction waits for its result.
+    pub fn strategy_of(&self, event_id: &str) -> Option<&str> {
+        self.stakes.get(event_id)?.strategy_id.as_deref()
+    }
+
     // ! By login, the channels with a bet whose result has not come, one of before a restart included.
     pub fn awaited_channels(&self) -> impl Iterator<Item = &str> {
         self.stakes.values().map(|stake| stake.channel.as_str())
@@ -207,10 +313,6 @@ impl BettingDesk {
     }
 
     pub fn room(&mut self, channel: BetChannel<'_>, settings: &PredictionSettings) -> Room {
-        let Some(limit) = settings.active_loss_limit() else {
-            return Room::Free;
-        };
-
         if self.unread {
             return Room::Unread;
         }
@@ -223,8 +325,13 @@ impl BettingDesk {
 
             &*loss
         });
+        let stopped = loss.is_some_and(|loss| loss.stopped_at.is_some());
+        // ! Only the user lifts a stop: neither a limit taken off nor another strategy does.
+        let Some(limit) = settings.active_loss_limit() else {
+            return if stopped { Room::Closed } else { Room::Free };
+        };
         let lost = match loss {
-            Some(loss) if loss.stopped_at.is_some() => return Room::Closed,
+            Some(_) if stopped => return Room::Closed,
             Some(loss) if loss.reaches(limit) => return Room::Reached,
             Some(loss) => loss.lost,
             None => 0,
@@ -251,15 +358,14 @@ impl BettingDesk {
         id: Option<&str>,
         settings: &PredictionSettings,
     ) -> Option<BetLoss> {
-        settings.active_loss_limit()?;
+        let loss = self
+            .count_of(login, id)
+            .map_or_else(BetLoss::default, |(_, loss)| BetLoss {
+                lost: loss.lost,
+                stopped_at: loss.stopped_at,
+            });
 
-        Some(
-            self.count_of(login, id)
-                .map_or_else(BetLoss::default, |(_, loss)| BetLoss {
-                    lost: loss.lost,
-                    stopped_at: loss.stopped_at,
-                }),
-        )
+        (settings.active_loss_limit().is_some() || loss.stopped_at.is_some()).then_some(loss)
     }
 
     // ! A changed limit is judged at once, on what is already lost.
@@ -277,6 +383,7 @@ impl BettingDesk {
         let (id, stopped) = (id.clone(), loss.stopped_at.is_some());
 
         match limit {
+            None if stopped => Ok(None),
             // ! Without its limit, a count starts from nothing if one comes back.
             None => {
                 losses::clear(database, &self.account_id, &id)?;
@@ -318,41 +425,22 @@ impl BettingDesk {
     pub fn placing(
         &mut self,
         database: &impl Database,
-        event_id: &str,
-        channel: BetChannel<'_>,
-        outcome: &str,
-        stake: i64,
+        placing: &Placing<'_>,
         now: Timestamp,
     ) -> Result<(), DatabaseError> {
-        let written = database
-            .connection()
-            .execute(
-                "INSERT OR REPLACE INTO prediction_stake
-                     (account_id, prediction_id, channel_id, channel, outcome, stake, placed_at, confirmed)
-                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, 0
-                 WHERE EXISTS (SELECT 1 FROM account WHERE id = ?1)",
-                params![
-                    self.account_id,
-                    event_id,
-                    channel.id,
-                    channel.login,
-                    outcome,
-                    stake,
-                    now.as_millisecond()
-                ],
-            )
-            .map_err(DatabaseError::from);
+        let written = write_placing(database, &self.account_id, placing, now);
 
         self.written(written)?;
         self.stakes.insert(
-            event_id.to_owned(),
+            placing.event.id.clone(),
             Stake {
-                channel_id: channel.id.to_owned(),
-                channel: channel.login.to_owned(),
-                outcome: outcome.to_owned(),
-                stake,
+                channel_id: placing.event.channel_id.clone(),
+                channel: placing.login.to_owned(),
+                outcome: placing.outcome_id.to_owned(),
+                stake: placing.stake,
                 placed_at: now,
                 confirmed: false,
+                strategy_id: Some(placing.strategy_id.to_owned()),
             },
         );
 
@@ -377,15 +465,7 @@ impl BettingDesk {
         bet.confirmed = true;
         bet.stake = stake;
 
-        let written = database
-            .connection()
-            .execute(
-                "UPDATE prediction_stake SET confirmed = 1, stake = ?3
-                 WHERE account_id = ?1 AND prediction_id = ?2",
-                params![self.account_id, event_id, stake],
-            )
-            .map(drop)
-            .map_err(DatabaseError::from);
+        let written = write_confirmed(database, &self.account_id, event_id, stake);
 
         self.written(written)
     }
@@ -400,14 +480,7 @@ impl BettingDesk {
             return Ok(());
         }
 
-        let written = database
-            .connection()
-            .execute(
-                "DELETE FROM prediction_stake WHERE account_id = ?1 AND prediction_id = ?2",
-                params![self.account_id, event_id],
-            )
-            .map(drop)
-            .map_err(DatabaseError::from);
+        let written = forget_stake(database, &self.account_id, event_id);
 
         self.written(written)
     }
@@ -436,14 +509,26 @@ impl BettingDesk {
         limit_of: impl Fn(&str, &str) -> Option<u32>,
         now: Timestamp,
     ) -> Result<Option<LimitReached>, DatabaseError> {
+        self.close(database, event_id, Some((result, payout)), limit_of, now)
+    }
+
+    // ! `result`: none for one that never came, which a limit counts as lost.
+    fn close(
+        &mut self,
+        database: &impl Database,
+        event_id: &str,
+        result: Option<(BetResult, i64)>,
+        limit_of: impl Fn(&str, &str) -> Option<u32>,
+        now: Timestamp,
+    ) -> Result<Option<LimitReached>, DatabaseError> {
         let Some(bet) = self.stakes.get(event_id).cloned() else {
             return Ok(None);
         };
-        let payout = if result == BetResult::Refund {
-            bet.stake
-        } else {
-            payout
-        };
+        let result = result.map(|(result, payout)| match result {
+            BetResult::Refund => (result, bet.stake),
+            _ => (result, payout),
+        });
+        let payout = result.map_or(0, |(_, payout)| payout);
         let counted = limit_of(&bet.channel_id, &bet.channel).map(|limit| {
             let mut loss = self
                 .losses
@@ -461,8 +546,11 @@ impl BettingDesk {
             database,
             &self.account_id,
             event_id,
-            &bet.channel_id,
-            counted.as_ref().map(|(loss, _)| loss),
+            result,
+            counted
+                .as_ref()
+                .map(|(loss, _)| (bet.channel_id.as_str(), loss)),
+            now,
         );
 
         self.written(written)?;
@@ -527,7 +615,7 @@ impl BettingDesk {
 
         for (id, bet) in gone {
             let counts = limit_of(&bet.channel_id, &bet.channel).is_some();
-            let stopped = self.settled(database, &id, BetResult::Lose, 0, &limit_of, now)?;
+            let stopped = self.close(database, &id, None, &limit_of, now)?;
 
             reached = reached.or(stopped);
 

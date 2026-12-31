@@ -1,9 +1,13 @@
 import type { AccountSnapshotType } from "../bindings/AccountSnapshotType";
 import { ownChannel } from "../../platform/links";
 
+// ! What tells an account's own channel: an account of a file, not added yet, has no more than that.
+export type ChannelOwnerType = Pick<AccountSnapshotType, "id" | "login" | "settings"> &
+  Partial<AccountSnapshotType>;
+
 // ! The platform credits neither points nor Drops on an account's own channel, told by its
 // channel id (`ChannelType.id`) in any case, as the core compares it, whatever its name reads now.
-export const ownsChannel = (account: AccountSnapshotType, channelId: string | undefined): boolean =>
+export const ownsChannel = (account: ChannelOwnerType, channelId: string | undefined): boolean =>
   sameChannel(ownChannel(account), channelId);
 
 const sameChannel = (own: string | null, channelId: string | undefined): boolean =>
@@ -19,7 +23,7 @@ export const ownedByAny = (
 // the core refuses with the whole save; one it already stores stays. A channel whose id is not
 // known is told by its login.
 export const withoutOwnChannel = <T extends { login: string }>(
-  account: AccountSnapshotType,
+  account: ChannelOwnerType,
   streamers: T[],
   channelId: (login: string) => string | undefined,
 ): T[] => {

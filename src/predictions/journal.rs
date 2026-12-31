@@ -1,5 +1,5 @@
-// ! The recorded predictions as the Journal tells them: one line each once ended, for those the
-// account did not bet on (a bet has its own events). Read beside the app's `history` table, each
+// ! The recorded predictions as the Journal tells them: one line each once its vote is over, for those
+// the account did not bet on (a bet has its own events). Read beside the app's `history` table, each
 // source with its own order and cursor.
 
 use jiff::Timestamp;
@@ -10,10 +10,15 @@ use super::decision::Skip;
 use super::event::{CANCELED, RESOLVED};
 use crate::sql::{unreadable, AccountIds, Database, DatabaseError};
 
+// ! The index and the reads hold the very expression of `TOLD_AT`: its end, or, until it is known, the
+// close of its vote.
 pub const SCHEMA: &str = "
-CREATE INDEX IF NOT EXISTS prediction_journal ON prediction(ended_at)
-    WHERE ended_at IS NOT NULL AND stake IS NULL;
+DROP INDEX IF EXISTS prediction_journal;
+CREATE INDEX IF NOT EXISTS prediction_told
+    ON prediction(COALESCE(ended_at, created_at + window_seconds * 1000)) WHERE stake IS NULL;
 ";
+
+const TOLD_AT: &str = "COALESCE(p.ended_at, p.created_at + p.window_seconds * 1000)";
 
 // ! The platform stamps a prediction and this machine its « no bet » line: the two clocks may
 // differ. The line names its prediction, or, written by an older version, its title alone.
@@ -48,8 +53,11 @@ pub struct JournalPrediction {
     pub channel: String,
     pub title: String,
     pub created_at: Timestamp,
+    // ! The close of its vote while `awaiting`.
     pub ended_at: Timestamp,
     pub canceled: bool,
+    // ! Its result is not known: not told yet, or missed while the app was closed.
+    pub awaiting: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub skip: Option<Skip>,
@@ -108,6 +116,7 @@ struct Row {
     created_at: i64,
     ended_at: i64,
     canceled: bool,
+    awaiting: bool,
     skip: Option<String>,
     winner: Option<String>,
     told: Option<String>,
@@ -119,12 +128,12 @@ pub fn page(
     account_ids: Option<&[String]>,
     before: Option<JournalPredictionCursor>,
     limit: usize,
+    now: Timestamp,
 ) -> Result<JournalPredictionsPage, DatabaseError> {
     let connection = database.connection();
     let accounts = account_ids.map(AccountIds::new);
-    let mut conditions = vec![format!(
-        "p.ended_at IS NOT NULL AND p.stake IS NULL AND p.status IN ('{RESOLVED}', '{CANCELED}')"
-    )];
+    let ended = format!("p.status IN ('{RESOLVED}', '{CANCELED}')");
+    let mut conditions = vec![format!("p.stake IS NULL AND ({ended} OR {TOLD_AT} < :now)")];
 
     if let Some(accounts) = &accounts {
         // ! The `+` keeps SQLite on the index of the ends: by account, it reads and sorts them all.
@@ -132,32 +141,33 @@ pub fn page(
     }
 
     if before.is_some() {
-        conditions.push("(p.ended_at, p.rowid) < (:before_at, :before_row)".to_owned());
+        conditions.push(format!("({TOLD_AT}, p.rowid) < (:before_at, :before_row)"));
     }
 
     let mut statement = connection
         .prepare(&format!(
             "SELECT p.rowid, p.id, p.account_id, COALESCE(a.login, ''), p.channel, p.title,
-                    p.ended_at, p.status = '{CANCELED}', p.skip, p.winning_outcome,
+                    {TOLD_AT}, p.status = '{CANCELED}', p.skip, p.winning_outcome,
                     (SELECT h.context FROM history h
                      WHERE h.at BETWEEN p.created_at - {CLOCK_SLACK_MS}
-                                    AND p.ended_at + {CLOCK_SLACK_MS}
+                                    AND {TOLD_AT} + {CLOCK_SLACK_MS}
                        AND +h.kind = 'PREDICTION_SKIPPED'
                        AND +h.account_id = p.account_id
                        AND COALESCE(
                            json_extract(h.context, '$.prediction_id') = p.id,
                            h.detail = p.title AND json_extract(h.context, '$.channel') = p.channel)
                      ORDER BY h.at DESC, h.id DESC LIMIT 1),
-                    p.created_at
+                    p.created_at, NOT {ended}
              FROM prediction p LEFT JOIN account a ON a.id = p.account_id
              WHERE {}
-             ORDER BY p.ended_at DESC, p.rowid DESC LIMIT :limit",
+             ORDER BY {TOLD_AT} DESC, p.rowid DESC LIMIT :limit",
             conditions.join(" AND ")
         ))
         .map_err(|error| unreadable("the prediction table", error))?;
     let fetched = i64::try_from(limit).unwrap_or(i64::MAX).saturating_add(1);
     let before = before.map(|cursor| (cursor.before_at.as_millisecond(), cursor.before_row));
-    let mut named: Vec<(&str, &dyn rusqlite::ToSql)> = vec![(":limit", &fetched)];
+    let now = now.as_millisecond();
+    let mut named: Vec<(&str, &dyn rusqlite::ToSql)> = vec![(":limit", &fetched), (":now", &now)];
 
     if let Some(accounts) = &accounts {
         accounts.bind(&mut named);
@@ -183,6 +193,7 @@ pub fn page(
                 winner: row.get(9)?,
                 told: row.get(10)?,
                 created_at: row.get(11)?,
+                awaiting: row.get(12)?,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;
@@ -239,6 +250,7 @@ pub fn page(
                 channel: row.channel,
                 title: row.title,
                 canceled: row.canceled,
+                awaiting: row.awaiting,
                 outcomes,
             })
         })

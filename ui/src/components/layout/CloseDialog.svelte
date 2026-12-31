@@ -3,6 +3,7 @@
   import { CloseAction } from "../../lib/bindings/CloseAction";
   import { t } from "../../lib/i18n/i18n.svelte";
   import { app } from "../../lib/state/app.svelte";
+  import { unsavedChanges } from "../../lib/state/session";
   import { failureToast } from "../../lib/state/toasts";
   import TextButton from "../ui/TextButton.svelte";
   import ActionButton from "../ui/ActionButton.svelte";
@@ -51,6 +52,9 @@
     ]}
   />
   <p class="text-hint text-muted-foreground"><RichText text={t.close_remember()} /></p>
+  {#if choice === CloseAction.QUIT && unsavedChanges()}
+    <p class="text-hint font-medium text-warning-foreground">{t.common_unsaved_lost()}</p>
+  {/if}
 
   {#snippet footer()}
     <TextButton

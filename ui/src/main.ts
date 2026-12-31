@@ -5,6 +5,7 @@ import "./theme.css";
 import "./scrollbars.css";
 import "./media.css";
 import "./motion.css";
+import "./floating-bar.css";
 import "./links.css";
 import "./parts.css";
 import "./values.css";

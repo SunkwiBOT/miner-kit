@@ -153,6 +153,7 @@
   <SettingsImportDialog
     open={dialog === BulkDialog.IMPORT}
     accounts={targets}
+    chosen={true}
     onclose={() => (dialog = null)}
   />
   <RemoveAccountsDialog

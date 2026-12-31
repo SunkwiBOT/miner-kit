@@ -15,16 +15,12 @@
     untrack(() => account.id),
     untrack(() => page),
   );
-  const dirty = $derived(edits.differ(account.settings));
-  let saving = $state(false);
-
-  const save = async (): Promise<void> => {
-    saving = true;
-    await saveAccountEdits(account, page);
-    saving = false;
-  };
 </script>
 
-{#if dirty}
-  <UnsavedBar {saving} invalid={false} oncancel={() => edits.clear()} onsave={save} />
-{/if}
+<UnsavedBar
+  dirty={edits.differ(account.settings)}
+  kept={true}
+  invalid={false}
+  oncancel={() => edits.clear()}
+  onsave={() => saveAccountEdits(account, page)}
+/>
