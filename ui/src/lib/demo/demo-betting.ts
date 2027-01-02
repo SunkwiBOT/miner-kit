@@ -7,8 +7,10 @@ import type { BetStrategyType } from "../bindings/BetStrategyType";
 import { BetTiming } from "../bindings/BetTiming";
 import type { ChannelPointsSettingsType } from "../bindings/ChannelPointsSettingsType";
 import { ExportFormat } from "../bindings/ExportFormat";
+import type { NoBetType } from "../bindings/NoBetType";
 import type { PredictionSettingsType } from "../bindings/PredictionSettingsType";
 import { PredictionSkip } from "../bindings/PredictionSkip";
+import type { SkipTotalType } from "../bindings/SkipTotalType";
 import { RuleShare } from "../bindings/RuleShare";
 import { Strategy } from "../bindings/Strategy";
 import type { StrategyBetType } from "../bindings/StrategyBetType";
@@ -17,7 +19,7 @@ import type { StrategyHistoryResponseType } from "../bindings/StrategyHistoryRes
 import type { StrategyResultType } from "../bindings/StrategyResultType";
 import { activeValue } from "../accounts/predictions.utils";
 import { newestFirst, realStrategyOf } from "../points/strategies";
-import { HOUR_MS } from "../time/time.constants";
+import { DAY_MS, HOUR_MS } from "../time/time.constants";
 import { demo, iso } from "./demo-state";
 
 const DEMO_BETS: PredictionSettingsType = {
@@ -30,11 +32,12 @@ const DEMO_BETS: PredictionSettingsType = {
   delay_seconds: 30,
   timing_percent: 80,
   stealth: false,
+  skip_unopposed: true,
   percentage_gap: 5,
   min_bettors: 20,
   min_elapsed_seconds: 60,
-  outcome_title: "",
-  title_filter: "",
+  outcome_titles: [],
+  title_filters: [],
   rules: [],
 };
 
@@ -124,6 +127,13 @@ const TITLES: [string, string, string][] = [
   ["Who wins the duel?", "Blue team", "Red team"],
 ];
 
+const DEMO_SKIPS: NoBetType[] = [
+  { skip: PredictionSkip.CLOSED_BEFORE_BET_TIME },
+  { skip: PredictionSkip.TOO_FEW_BETTORS, count: 12, required: 20 },
+  { skip: PredictionSkip.CLOSED_BEFORE_BET_TIME },
+  { skip: PredictionSkip.NOTHING_TO_WIN },
+];
+
 const PLAYED_BETS = 26;
 const STEP_HOURS = 7;
 
@@ -155,14 +165,21 @@ const betOf = (
     return {
       ...base,
       state: BetState.UNBET,
-      no_bet: { skip: PredictionSkip.CLOSED_BEFORE_BET_TIME },
+      no_bet: DEMO_SKIPS[Math.floor(turn / 7) % DEMO_SKIPS.length],
+      settings_version: 1,
     };
   }
 
   const bold = strategy.id === DemoStrategy.BIG_ODDS || strategy.id === DemoStrategy.UNDERDOG;
   const odds = bold ? 4.5 + (turn % 4) * 0.8 : 1.6 + (turn % 5) * 0.16;
   const stake = 1_500 + ((turn * 37 + place * 11) % 12) * 100;
-  const bet = { ...base, pick: turn % 3 === 0 ? no : yes, odds: Number(odds.toFixed(2)), stake };
+  const bet = {
+    ...base,
+    pick: turn % 3 === 0 ? no : yes,
+    odds: Number(odds.toFixed(2)),
+    stake,
+    settings_version: 1,
+  };
 
   if (turn === 0 && !strategy.real) {
     return { ...bet, state: BetState.OPEN };
@@ -275,6 +292,26 @@ const chosen = (
     .sort(newestFirst);
 };
 
+const skipsOf = (bets: StrategyBetType[]): SkipTotalType[] => {
+  const totals: SkipTotalType[] = [];
+
+  for (const { strategy_id, no_bet } of bets) {
+    if (!no_bet) {
+      continue;
+    }
+
+    const known = totals.find((one) => one.strategy_id === strategy_id && one.skip === no_bet.skip);
+
+    if (known) {
+      known.count += 1;
+    } else {
+      totals.push({ strategy_id, skip: no_bet.skip, count: 1 });
+    }
+  }
+
+  return totals.sort((a, b) => b.count - a.count);
+};
+
 export const demoStrategyHistory = (
   query: StrategyHistoryQueryType,
 ): StrategyHistoryResponseType => {
@@ -296,6 +333,7 @@ export const demoStrategyHistory = (
   return {
     bets: shown.slice(0, limit),
     more: shown.length > limit,
+    skips: skipsOf(bets),
     channels: [...new Set(chosen({ account_id, real }).map(({ channel }) => channel))].sort(),
     totals: {
       bets: bets.filter((bet) => bet.stake !== undefined).length,
@@ -309,8 +347,25 @@ export const demoStrategyHistory = (
   };
 };
 
+const exportedStrategies = (bets: StrategyBetType[]) =>
+  STRATEGIES.filter(({ id }) => bets.some((bet) => bet.strategy_id === id)).map(
+    ({ id, name, balance, predictions: { enabled: _on, ...settings } }) => ({
+      strategy_id: id,
+      strategy: name,
+      starting_balance: balance,
+      settings: [{ version: 1, since: iso(BETS_START - DAY_MS), settings }],
+      skips: Object.fromEntries(
+        skipsOf(bets.filter((bet) => bet.strategy_id === id)).map(({ skip, count }) => [
+          skip,
+          count,
+        ]),
+      ),
+    }),
+  );
+
 export const demoBetsExport = (query: BetsExportQueryType): BetsExportResponseType => {
-  const bets = chosen(query).filter(SHOWN[query.shown]);
+  const every = chosen(query);
+  const bets = every.filter(SHOWN[query.shown]);
   const lines = bets.map((bet) =>
     [
       bet.at,
@@ -329,7 +384,9 @@ export const demoBetsExport = (query: BetsExportQueryType): BetsExportResponseTy
 
   return {
     content:
-      query.format === ExportFormat.JSON ? JSON.stringify(bets, null, 2) : lines.join("\r\n"),
+      query.format === ExportFormat.JSON
+        ? JSON.stringify({ strategies: exportedStrategies(every), bets }, null, 2)
+        : lines.join("\r\n"),
     bets: bets.length,
     truncated: false,
   };

@@ -1,16 +1,14 @@
 import { APP_TITLE, NAMED_TOOLS, OWN_CHANNELS, REPO_URL } from "../../platform/platform.constants";
 import { channelUrl } from "../../platform/links";
 import { IconName } from "../icons.constants";
-import { PartnerId } from "../partner-ids.constants";
 import {
   APP_LOGO_URL,
   DISCORD_NAME,
   DISCORD_URL,
   GITHUB_NAME,
-  PARTNER_SITES,
+  PREMIUM_BOTS,
   SUPPORT_SERVER_NAME,
   TOPGG_URL,
-  UPCOMING_PRODUCTS,
 } from "../partners.constants";
 
 // ! How a brand's logo is drawn: a product's own logo, the app's pixel mark, a channel's square
@@ -26,9 +24,10 @@ export type BrandLogoType =
   | { look: BrandLook.PRODUCT | BrandLook.MINER | BrandLook.CHANNEL; src: string }
   | { look: BrandLook.SERVICE; icon: IconName; tone: string };
 
-// ! `url` is `null` for a product with no site yet (named with its logo, in bold, never a link) and
-// for a service only a control's label draws (`CONTROL_SERVICES`).
-export type BrandType = { name: string; url: string | null; logo: BrandLogoType };
+export type BrandType = { name: string; url: string; logo: BrandLogoType };
+
+// ! A brand as a control's label draws it: its logo and its name, never a link.
+export type ControlBrandType = Omit<BrandType, "url">;
 
 // ! One of the app's own streaming channels (`platform.constants`), drawn as a brand.
 export type OwnChannelType = { name: string; login: string; picture: string };
@@ -49,14 +48,9 @@ export const TOPGG_LOGO = {
 // our channels, top.gg, the support server and the tools the app's texts name. `BrandLink` draws
 // them; `brandTerms` finds them.
 export const BRANDS: readonly BrandType[] = [
-  ...Object.values(PartnerId).map((id) => ({
-    name: PARTNER_SITES[id].product,
-    url: PARTNER_SITES[id].url,
-    logo: { look: BrandLook.PRODUCT as const, src: PARTNER_SITES[id].mark },
-  })),
-  ...UPCOMING_PRODUCTS.map(({ product, mark }) => ({
+  ...PREMIUM_BOTS.map(({ product, url, mark }) => ({
     name: product,
-    url: null,
+    url,
     logo: { look: BrandLook.PRODUCT as const, src: mark },
   })),
   { name: APP_TITLE, url: REPO_URL, logo: { look: BrandLook.MINER, src: APP_LOGO_URL } },
@@ -80,23 +74,17 @@ export const BRANDS: readonly BrandType[] = [
 
 // ! The services a control's label may name (« Link a Steam account »): drawn there with their logo
 // left of the name like our brands, never as a link; a sentence keeps them plain words.
-export const CONTROL_SERVICES: readonly BrandType[] = [
+export const CONTROL_SERVICES: readonly ControlBrandType[] = [
   {
     name: DISCORD_NAME,
-    url: null,
     logo: { look: BrandLook.SERVICE, icon: IconName.DISCORD, tone: "text-brand-discord" },
   },
   {
     name: "Telegram",
-    url: null,
     logo: { look: BrandLook.SERVICE, icon: IconName.TELEGRAM, tone: "text-brand-telegram" },
   },
-  { name: "Steam", url: null, logo: { look: BrandLook.SERVICE, icon: IconName.STEAM, tone: "" } },
-  {
-    name: GITHUB_NAME,
-    url: null,
-    logo: { look: BrandLook.SERVICE, icon: IconName.GITHUB, tone: "" },
-  },
+  { name: "Steam", logo: { look: BrandLook.SERVICE, icon: IconName.STEAM, tone: "" } },
+  { name: GITHUB_NAME, logo: { look: BrandLook.SERVICE, icon: IconName.GITHUB, tone: "" } },
 ];
 
 // ! One of our own channels by its login, `undefined` for any other channel.
@@ -104,9 +92,7 @@ export const ownChannel = (login: string): OwnChannelType | undefined =>
   OWN_CHANNELS.find((channel) => channel.login === login);
 
 // ! The product sites' hosts, an address of which is drawn as a link (bold, no logo).
-export const SITE_HOSTS: readonly string[] = Object.values(PARTNER_SITES).map(
-  (site) => new URL(site.url).host,
-);
+export const SITE_HOSTS: readonly string[] = PREMIUM_BOTS.map((bot) => new URL(bot.url).host);
 
 // ! Where « the extension » of a sentence links, on the site the app talks to.
 export const EXTENSION_PATH = "/extension";

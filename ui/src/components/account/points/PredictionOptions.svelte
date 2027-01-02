@@ -14,6 +14,7 @@
   import { Strategy } from "../../../lib/bindings/Strategy";
   import { t } from "../../../lib/i18n/i18n.svelte";
   import { boundNumberInput } from "../../../lib/input.utils";
+  import { STAKE_DECIMALS } from "../../../lib/points/strategies.constants";
   import { coreLimits } from "../../../lib/state/limits";
   import { strong } from "../../../lib/text.utils";
   import { Input } from "$lib/components/ui/input";
@@ -22,7 +23,10 @@
   import Setting from "../../ui/Setting.svelte";
   import SwitchedPart from "../../ui/SwitchedPart.svelte";
   import { MenuAlign } from "../../ui/menu.constants";
+  import { mergeFilters } from "../../../lib/points/accepted-titles";
   import BetRules from "./BetRules.svelte";
+  import OutcomeTitles from "./OutcomeTitles.svelte";
+  import TitleChips from "./TitleChips.svelte";
 
   // ! What a strategy bets on, when and how much. `real`: with the account's own channel points; its
   // loss limit counts nothing until then. `id`: several sets of options can stand on one screen.
@@ -30,11 +34,12 @@
     predictions: PredictionSettingsType;
     real: boolean;
     id: string;
+    // ! The strategy these options are of, by its id.
+    strategyId: string;
   };
 
   type NumberFieldType = keyof Pick<
     PredictionSettingsType,
-    | "percentage"
     | "max_points"
     | "min_points"
     | "delay_seconds"
@@ -44,7 +49,12 @@
     | "min_elapsed_seconds"
   >;
 
-  let { predictions = $bindable(), real, id: prefix }: PredictionOptionsPropsType = $props();
+  let {
+    predictions = $bindable(),
+    real,
+    id: prefix,
+    strategyId,
+  }: PredictionOptionsPropsType = $props();
 
   const limits = $derived(coreLimits());
 
@@ -95,6 +105,7 @@
   const strategy = $derived(predictions.strategy);
   // ! Without the stake of its own the grid's next field takes the first place.
   const fieldsBeforeMinimum = $derived(strategy !== Strategy.RULES);
+  const stakeMin = $derived(limits.bet_percentage_min_tenths / 10);
   const minOddsFloor = $derived(limits.bet_min_odds_min_hundredths / 100);
   const FILTER: BetFilterType = { by: FilterBy.ODDS, op: FilterOp.GTE, value: 1.5 };
 
@@ -146,18 +157,12 @@
     />
   </FormField>
   {#if strategy === Strategy.OUTCOME_TITLE}
-    <FormField
-      id="{prefix}-outcome-title"
-      label={t.streamer_outcome_title()}
-      hint={t.streamer_outcome_title_hint()}
-      error={predictions.outcome_title.trim() === "" ? t.streamer_outcome_title_empty() : undefined}
-    >
-      <Input
-        id="{prefix}-outcome-title"
-        maxlength={limits.bet_title_max_length}
-        bind:value={predictions.outcome_title}
-      />
-    </FormField>
+    <OutcomeTitles
+      id="{prefix}-outcome-titles"
+      {strategyId}
+      titles={predictions.outcome_titles}
+      onchange={(titles) => (predictions.outcome_titles = titles)}
+    />
   {:else if strategy === Strategy.RULES}
     <BetRules
       id={prefix}
@@ -181,14 +186,23 @@
   </FormField>
   <div class="grid grid-cols-2 gap-3">
     {#if fieldsBeforeMinimum}
-      {@render numberField(
-        `${prefix}-p1`,
-        t.streamer_predictions_percentage(),
-        "percentage",
-        limits.bet_percentage_min,
-        limits.bet_percentage_max,
-        undefined,
-      )}
+      <FormField id="{prefix}-p1" label={t.streamer_predictions_percentage()}>
+        <Input
+          id="{prefix}-p1"
+          type="number"
+          min={stakeMin}
+          max={limits.bet_percentage_max}
+          step="any"
+          value={predictions.percentage}
+          onchange={(event) =>
+            (predictions.percentage = boundNumberInput(
+              event.currentTarget,
+              stakeMin,
+              limits.bet_percentage_max,
+              STAKE_DECIMALS,
+            ))}
+        />
+      </FormField>
     {/if}
     {@render numberField(
       `${prefix}-p2`,
@@ -267,6 +281,16 @@
       disabled={false}
       onchange={(value) => (predictions.stealth = value)}
     />
+    <!-- ! The first to vote has nobody opposite, and bets on purpose. -->
+    {#if timing !== BetTiming.AT_OPEN || strategy === Strategy.RULES}
+      <Setting
+        title={t.streamer_skip_unopposed()}
+        description={t.streamer_skip_unopposed_hint()}
+        checked={predictions.skip_unopposed}
+        disabled={false}
+        onchange={(value) => (predictions.skip_unopposed = value)}
+      />
+    {/if}
     <Setting
       title={t.streamer_predictions_filter()}
       description={t.streamer_predictions_filter_hint()}
@@ -311,17 +335,20 @@
       </FormField>
     </SwitchedPart>
   </div>
-  <FormField
-    id="{prefix}-title-filter"
-    label={t.streamer_title_filter()}
-    hint={t.streamer_title_filter_hint()}
-  >
-    <Input
-      id="{prefix}-title-filter"
-      maxlength={limits.bet_title_max_length}
-      bind:value={predictions.title_filter}
-    />
-  </FormField>
+  <TitleChips
+    id="{prefix}-title-filters"
+    label={t.title_filters()}
+    hint={t.title_filters_hint()}
+    placeholder={t.title_filters_add()}
+    items={predictions.title_filters}
+    textOf={({ text }) => text}
+    withTexts={(texts) =>
+      mergeFilters(
+        predictions.title_filters,
+        texts.map((text) => ({ text, enabled: true })),
+      )}
+    onchange={(filters) => (predictions.title_filters = filters)}
+  />
   <div class="flex flex-col">
     <Setting
       title={t.streamer_min_odds()}

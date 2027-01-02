@@ -115,10 +115,11 @@
   const modules = $derived.by<ModuleType[]>(() => {
     const places = placeLayout(facts, PLATFORM_PLACES);
     const dropSlot = account.slots.find((s) => s.purpose.kind === SlotPurposeKind.DROP) ?? null;
-    const pointsSlots = account.slots.filter((s) => s.purpose.kind === SlotPurposeKind.POINTS);
+    // ! Every other channel watched, one for neither a campaign nor channel points too.
+    const pointsSlots = account.slots.filter((s) => s.purpose.kind !== SlotPurposeKind.DROP);
     const either = places.some((place) => place.kind === PlaceKind.EITHER);
     const eitherSlot = either ? (dropSlot ?? pointsSlots.shift() ?? null) : null;
-    const eitherPoints = either && eitherSlot?.purpose.kind === SlotPurposeKind.POINTS;
+    const eitherPoints = either && eitherSlot !== null && eitherSlot !== dropSlot;
     const lastPoints = places.findLastIndex(
       (place) => place.kind === PlaceKind.POINTS && !place.off,
     );
@@ -142,7 +143,10 @@
       }
 
       if (kind !== PlaceKind.POINTS) {
-        const slot = kind === PlaceKind.DROP ? dropSlot : eitherSlot;
+        const slot =
+          kind === PlaceKind.DROP
+            ? (dropSlot ?? (facts.points ? null : (pointsSlots.at(0) ?? null)))
+            : eitherSlot;
 
         return { kind, slot, state: slot ? ModuleState.WATCHED : ModuleState.IDLE, last, off };
       }

@@ -326,6 +326,11 @@
     display: none;
   }
 
+  /* ! Windows' web view draws its own eye beside the field's (`SecretInput`). */
+  input::-ms-reveal {
+    display: none;
+  }
+
   ::selection {
     @apply bg-primary text-primary-foreground;
   }

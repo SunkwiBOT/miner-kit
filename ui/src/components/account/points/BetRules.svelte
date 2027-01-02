@@ -12,6 +12,7 @@
     readRules,
     rulesText,
   } from "../../../lib/points/bet-rules.utils";
+  import { STAKE_DECIMALS } from "../../../lib/points/strategies.constants";
   import { coreLimits } from "../../../lib/state/limits";
   import { strong } from "../../../lib/text.utils";
   import { Input } from "$lib/components/ui/input";
@@ -34,7 +35,7 @@
   let { id, rules, onchange }: BetRulesPropsType = $props();
 
   const limits = $derived(coreLimits());
-  const stakeMin = $derived(limits.bet_rule_stake_min_tenths / 10);
+  const stakeMin = $derived(limits.bet_percentage_min_tenths / 10);
 
   // ! Each line keeps its own key through a move, so the focus follows it.
   let nextKey = 0;
@@ -237,7 +238,7 @@
                 id="{field}-stake"
                 type="number"
                 min={stakeMin}
-                max={limits.bet_rule_stake_max}
+                max={limits.bet_percentage_max}
                 step="any"
                 value={rule.stake}
                 onchange={(event) =>
@@ -245,8 +246,8 @@
                     stake: boundNumberInput(
                       event.currentTarget,
                       stakeMin,
-                      limits.bet_rule_stake_max,
-                      1,
+                      limits.bet_percentage_max,
+                      STAKE_DECIMALS,
                     ),
                   })}
               />

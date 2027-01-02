@@ -1,10 +1,12 @@
 use std::ops::RangeInclusive;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 
 use super::decision::{MAX_PREDICTION_POINTS, MIN_PREDICTION_POINTS};
+use super::titles::{list_or_text, OutcomeTitle, TitleFilter};
 
-pub const BET_PERCENTAGE: RangeInclusive<u8> = 1..=100;
+// ! A stake is a share of the balance, in percent, to a tenth.
+pub const BET_PERCENTAGE: RangeInclusive<f64> = 0.1..=100.0;
 
 pub const BET_TIMING_PERCENT: RangeInclusive<u8> = 1..=99;
 
@@ -29,11 +31,12 @@ pub const BET_ELAPSED_SECONDS_DEFAULT: u32 = 60;
 
 pub const BET_RULES_MAX: usize = 20;
 
-pub const BET_RULE_STAKE: RangeInclusive<f64> = 0.1..=100.0;
-
 pub const BET_RULE_CHANCE: RangeInclusive<u8> = 1..=99;
 
 pub const BET_TITLE_MAX_LENGTH: usize = 100;
+
+// ! Each of a strategy's two lists of titles.
+pub const BET_TITLES_MAX: usize = 50;
 
 pub const BET_ELAPSED_SECONDS_MAX: u32 = 3_600;
 
@@ -51,7 +54,7 @@ pub enum Strategy {
     Number2,
     Number3,
     Number4,
-    // ! The outcome with the title the user wrote, wherever it stands.
+    // ! The outcome with one of the titles the user accepts, wherever it stands.
     OutcomeTitle,
     // ! The first line of the user's own table that fits.
     Rules,
@@ -72,7 +75,6 @@ pub enum RuleShare {
 pub struct BetRule {
     pub when: RuleShare,
     pub share: f64,
-    // ! A share of the balance, in percent, to a tenth.
     pub stake: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
@@ -83,14 +85,28 @@ pub struct BetRule {
     pub chance: Option<u8>,
 }
 
+fn valid_stake(percent: f64) -> bool {
+    let tenths = percent * 10.0;
+
+    BET_PERCENTAGE.contains(&percent) && (tenths - tenths.round()).abs() < 1e-6
+}
+
+// ! Whole, it is written as before it could hold a tenth: `5`, never `5.0`.
+#[expect(clippy::trivially_copy_pass_by_ref, reason = "serde's serialize_with")]
+fn percent_as_typed<S: Serializer>(percent: &f64, serializer: S) -> Result<S::Ok, S::Error> {
+    if percent.fract() == 0.0 {
+        serializer.serialize_i64(*percent as i64)
+    } else {
+        serializer.serialize_f64(*percent)
+    }
+}
+
 impl BetRule {
     fn valid(&self) -> bool {
         let points = MIN_PREDICTION_POINTS..=MAX_PREDICTION_POINTS;
-        let tenths = self.stake * 10.0;
 
         (0.0..=100.0).contains(&self.share)
-            && BET_RULE_STAKE.contains(&self.stake)
-            && (tenths - tenths.round()).abs() < 1e-6
+            && valid_stake(self.stake)
             && self
                 .max_points
                 .is_none_or(|most| points.contains(&i64::from(most)))
@@ -162,13 +178,16 @@ const fn is_on(enabled: &bool) -> bool {
 pub struct PredictionSettings {
     pub enabled: bool,
     pub strategy: Strategy,
-    pub percentage: u8,
+    #[serde(serialize_with = "percent_as_typed")]
+    pub percentage: f64,
     pub max_points: u32,
     pub min_points: u32,
     pub timing: BetTiming,
     pub delay_seconds: u32,
     pub timing_percent: u8,
     pub stealth: bool,
+    // ! No bet while nobody is on another side: winning would give the stake back.
+    pub skip_unopposed: bool,
     pub percentage_gap: u8,
     pub min_bettors: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -202,10 +221,18 @@ pub struct PredictionSettings {
     #[cfg_attr(feature = "ts", ts(skip))]
     pub loss_limit_switch_unsaid: bool,
     pub min_elapsed_seconds: u32,
-    pub outcome_title: String,
-    // ! Only the predictions whose title holds this text, any of them when empty.
-    pub title_filter: String,
+    #[serde(alias = "outcome_title", deserialize_with = "list_or_text")]
+    pub outcome_titles: Vec<OutcomeTitle>,
+    // ! Only the predictions whose title holds one of these texts, any of them when empty.
+    #[serde(alias = "title_filter", deserialize_with = "list_or_text")]
+    pub title_filters: Vec<TitleFilter>,
     pub rules: Vec<BetRule>,
+}
+
+fn valid_titles<'a>(mut titles: impl ExactSizeIterator<Item = &'a str>) -> bool {
+    titles.len() <= BET_TITLES_MAX
+        && titles
+            .all(|title| !title.trim().is_empty() && title.chars().count() <= BET_TITLE_MAX_LENGTH)
 }
 
 impl Default for PredictionSettings {
@@ -213,13 +240,14 @@ impl Default for PredictionSettings {
         Self {
             enabled: false,
             strategy: Strategy::Smart,
-            percentage: 5,
+            percentage: 5.0,
             max_points: 50_000,
             min_points: 10,
             timing: BetTiming::BeforeClose,
             delay_seconds: 6,
             timing_percent: 80,
             stealth: false,
+            skip_unopposed: true,
             percentage_gap: 20,
             min_bettors: 20,
             filter: None,
@@ -231,8 +259,8 @@ impl Default for PredictionSettings {
             loss_limit_unsaid: false,
             loss_limit_switch_unsaid: false,
             min_elapsed_seconds: BET_ELAPSED_SECONDS_DEFAULT,
-            outcome_title: String::new(),
-            title_filter: String::new(),
+            outcome_titles: Vec::new(),
+            title_filters: Vec::new(),
             rules: Vec::new(),
         }
     }
@@ -268,7 +296,7 @@ impl PredictionSettings {
         let points = i64::from(BET_POINTS_MIN)..=MAX_PREDICTION_POINTS;
 
         [
-            ("percentage", BET_PERCENTAGE.contains(&self.percentage)),
+            ("percentage", valid_stake(self.percentage)),
             (
                 "timing_percent",
                 BET_TIMING_PERCENT.contains(&self.timing_percent),
@@ -303,12 +331,12 @@ impl PredictionSettings {
                 self.min_elapsed_seconds <= BET_ELAPSED_SECONDS_MAX,
             ),
             (
-                "outcome_title",
-                self.outcome_title.chars().count() <= BET_TITLE_MAX_LENGTH,
+                "outcome_titles",
+                valid_titles(self.outcome_titles.iter().map(|title| title.title.as_str())),
             ),
             (
-                "title_filter",
-                self.title_filter.chars().count() <= BET_TITLE_MAX_LENGTH,
+                "title_filters",
+                valid_titles(self.title_filters.iter().map(|filter| filter.text.as_str())),
             ),
             (
                 "rules",

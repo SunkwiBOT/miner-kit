@@ -31,6 +31,9 @@ export const BETS_VIEW_PARAM: TabGroupType<BetsView> = {
   slugs: { [BetsView.SETTINGS]: BetsView.SETTINGS, [BetsView.HISTORY]: BetsView.HISTORY },
 };
 
+// ! A stake goes by tenths of a percent of the balance.
+export const STAKE_DECIMALS = 1;
+
 export enum BetPoints {
   REAL = "real",
   VIRTUAL = "virtual",

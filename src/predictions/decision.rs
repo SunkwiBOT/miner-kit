@@ -5,8 +5,9 @@ use super::event::{PredictionEvent, PredictionOutcome};
 use super::history::{DecisionCheck, DecisionCheckKind};
 use super::settings::{
     BetFilter, BetRule, BetTiming, FilterBy, FilterOp, PredictionSettings, RuleShare, Strategy,
-    BET_TIMING_PERCENT,
+    BET_PERCENTAGE, BET_TIMING_PERCENT,
 };
+use super::titles;
 
 // ! Both platforms take a bet of 10 to 250,000 points, as their own vote forms do.
 pub const MAX_PREDICTION_POINTS: i64 = 250_000;
@@ -97,10 +98,12 @@ pub enum Skip {
     // there. The same exclusion that would leave the channel unwatched for
     // points leaves its predictions unbet too.
     Excluded,
-    // ! The prediction's title does not hold the text asked for.
+    // ! The prediction's title holds none of the texts asked for.
     TitleFiltered,
-    // ! No side has the title the user wrote.
+    // ! No side has a title the user accepts.
     OutcomeNotFound,
+    // ! Several sides have one.
+    OutcomeAmbiguous,
     // ! No line of the table fits.
     NoRule,
     // ! The line that fits was not drawn this time.
@@ -179,9 +182,7 @@ pub fn select_outcome(
         Strategy::Number3 => numbered(2),
         Strategy::Number4 => numbered(3),
         Strategy::Smart => return select_smart(outcomes, settings.percentage_gap),
-        Strategy::OutcomeTitle => outcomes
-            .iter()
-            .position(|o| same_title(&o.title, &settings.outcome_title)),
+        Strategy::OutcomeTitle => return accepted_outcome(outcomes, settings).ok(),
         Strategy::Rules => {
             return select_rule(outcomes, &settings.rules)
                 .map(|(index, line, share)| (index, Pick::Rule { line, share }))
@@ -191,25 +192,21 @@ pub fn select_outcome(
     index.map(|index| (index, Pick::Strategy))
 }
 
-fn folded(title: &str) -> String {
-    title
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .to_lowercase()
-}
+// ! The one outcome with an accepted title. With several, nothing says which one the user means.
+fn accepted_outcome(
+    outcomes: &[PredictionOutcome],
+    settings: &PredictionSettings,
+) -> Result<(usize, Pick), Skip> {
+    let accepted = titles::accepted(
+        &settings.outcome_titles,
+        outcomes.iter().map(|outcome| outcome.title.as_str()),
+    );
 
-// ! The whole title, whatever its case and its spaces: a part of it would take « Win » for « No win ».
-fn same_title(title: &str, wanted: &str) -> bool {
-    let wanted = folded(wanted);
-
-    !wanted.is_empty() && folded(title) == wanted
-}
-
-fn title_allowed(title: &str, filter: &str) -> bool {
-    let filter = folded(filter);
-
-    filter.is_empty() || folded(title).contains(&filter)
+    match accepted[..] {
+        [] => Err(Skip::OutcomeNotFound),
+        [index] => Ok((index, Pick::Strategy)),
+        _ => Err(Skip::OutcomeAmbiguous),
+    }
 }
 
 // ! The side, the line counted from 1 and that side's share. « At most » reads the side with the
@@ -310,6 +307,13 @@ fn select_smart(outcomes: &[PredictionOutcome], gap: u8) -> Option<(usize, Pick)
     Some((majority, Pick::PointsMajority { share }))
 }
 
+// ! Rounded down to a whole point, never above the balance.
+fn share_of(balance: i64, percent: f64) -> i64 {
+    let tenths = percent.clamp(*BET_PERCENTAGE.start(), *BET_PERCENTAGE.end()) * 10.0;
+
+    balance * tenths.round() as i64 / 1_000
+}
+
 fn filter_value(filter: &BetFilter, event: &PredictionEvent, chosen: &PredictionOutcome) -> f64 {
     match filter.by {
         FilterBy::TotalUsers => event.outcomes.iter().map(|o| o.total_users).sum::<i64>() as f64,
@@ -361,7 +365,7 @@ pub fn decide(
         return Verdict::Pass(Skip::NotEnoughPoints);
     }
 
-    if !title_allowed(&event.title, &settings.title_filter) {
+    if !titles::passes(&settings.title_filters, &event.title) {
         return Verdict::Pass(Skip::TitleFiltered);
     }
 
@@ -378,7 +382,9 @@ pub fn decide(
 
     let Some((index, pick)) = select_outcome(&event.outcomes, settings) else {
         return Verdict::Pass(match settings.strategy {
-            Strategy::OutcomeTitle => Skip::OutcomeNotFound,
+            Strategy::OutcomeTitle => accepted_outcome(&event.outcomes, settings)
+                .err()
+                .unwrap_or(Skip::NoOutcome),
             Strategy::Rules => Skip::NoRule,
             _ => Skip::NoOutcome,
         });
@@ -399,11 +405,9 @@ pub fn decide(
                 return Verdict::Pass(Skip::RuleNotDrawn);
             }
 
-            let tenths = (rule.stake * 10.0).round() as i64;
-
-            (balance * tenths / 1_000).min(rule.max_points.map_or(i64::MAX, i64::from))
+            share_of(balance, rule.stake).min(rule.max_points.map_or(i64::MAX, i64::from))
         }
-        _ => balance * i64::from(settings.percentage.clamp(1, 100)) / 100,
+        _ => share_of(balance, settings.percentage),
     };
 
     points = points
@@ -439,7 +443,7 @@ pub fn decide(
         .iter()
         .any(|outcome| outcome.id != chosen.id && outcome.total_points > 0);
 
-    if !first_in && !opposite {
+    if settings.skip_unopposed && !first_in && !opposite {
         return Verdict::Pass(Skip::NothingToWin);
     }
 

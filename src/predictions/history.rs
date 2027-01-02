@@ -39,6 +39,15 @@ impl BetResult {
         }
     }
 
+    // ! What the bet gave or took, its stake left out. Given back, it says nothing.
+    pub fn net(self, stake: i64, payout: i64) -> i64 {
+        match self {
+            Self::Win => payout - stake,
+            Self::Lose => -stake,
+            Self::Refund => 0,
+        }
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Self::Win => "WIN",

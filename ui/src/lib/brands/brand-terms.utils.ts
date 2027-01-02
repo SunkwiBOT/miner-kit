@@ -5,24 +5,30 @@ import {
   BrandLook,
   type BrandType,
   CONTROL_SERVICES,
+  type ControlBrandType,
   EXTENSION_PATH,
   SITE_HOSTS,
 } from "./brands.constants";
 
 export enum BrandTermKind {
   BRAND = "BRAND",
+  CONTROL = "CONTROL",
   ADDRESS = "ADDRESS",
   EXTENSION = "EXTENSION",
 }
 
 export type BrandTermType =
   | { kind: BrandTermKind.BRAND; brand: BrandType; text: string }
+  | { kind: BrandTermKind.CONTROL; brand: ControlBrandType; text: string }
   | { kind: BrandTermKind.ADDRESS | BrandTermKind.EXTENSION; url: string; text: string };
+
+// ! What a sentence draws as a link (`BrandLink`).
+export type LinkTermType = Exclude<BrandTermType, { kind: BrandTermKind.CONTROL }>;
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // ! Longest first, so a longer name is never cut by a shorter one inside it.
-const alternation = (names: Map<string, BrandType>): string =>
+const alternation = (names: Map<string, ControlBrandType>): string =>
   [...names.keys()]
     .sort((left, right) => right.length - left.length)
     .map(escapeRegExp)
@@ -30,7 +36,7 @@ const alternation = (names: Map<string, BrandType>): string =>
 
 const BRANDS_BY_NAME = new Map(BRANDS.map((brand) => [brand.name, brand]));
 const NAMES = alternation(BRANDS_BY_NAME);
-const CONTROL_BRANDS = new Map(
+const CONTROL_BRANDS = new Map<string, ControlBrandType>(
   [...BRANDS, ...CONTROL_SERVICES].map((brand) => [brand.name, brand]),
 );
 const CONTROL_NAMES = new RegExp(
@@ -110,8 +116,8 @@ export const controlTerms = (text: string): (string | BrandTermType)[] => {
 
     pieces.push(text.slice(last, match.index));
     pieces.push({
-      kind: BrandTermKind.BRAND,
-      brand: CONTROL_BRANDS.get(term) as BrandType,
+      kind: BrandTermKind.CONTROL,
+      brand: CONTROL_BRANDS.get(term) as ControlBrandType,
       text: term,
     });
     last = match.index + term.length;
@@ -125,7 +131,7 @@ export const controlTerms = (text: string): (string | BrandTermType)[] => {
 // ! One logo per control: which of the brands its label names (`undefined` for any other part)
 // show their logo, the first of each logo only, none for the one its `lead` icon already is.
 export const shownLogos = (
-  brands: readonly (BrandType | undefined)[],
+  brands: readonly (ControlBrandType | undefined)[],
   lead: IconName | undefined,
 ): boolean[] => {
   const shown = new Set<string>(lead ? [lead] : []);
@@ -145,7 +151,7 @@ export const shownLogos = (
 };
 
 // ! « The extension » a translation wraps (`EXTENSION_MARK`): our extension's page on the site.
-export const extensionTerm = (text: string): BrandTermType => ({
+export const extensionTerm = (text: string): LinkTermType => ({
   kind: BrandTermKind.EXTENSION,
   url: `${siteUrl()}${EXTENSION_PATH}`,
   text,

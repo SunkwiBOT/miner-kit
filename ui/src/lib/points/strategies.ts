@@ -5,6 +5,8 @@ import { BetTiming } from "../bindings/BetTiming";
 import type { ChannelPointsSettingsType } from "../bindings/ChannelPointsSettingsType";
 import type { PredictionSettingsType } from "../bindings/PredictionSettingsType";
 import { Strategy } from "../bindings/Strategy";
+import type { PredictionSkip } from "../bindings/PredictionSkip";
+import type { SkipTotalType } from "../bindings/SkipTotalType";
 import type { StrategyBetType } from "../bindings/StrategyBetType";
 import type { StrategyResultType } from "../bindings/StrategyResultType";
 import { STRATEGY_LABELS } from "../accounts/predictions.utils";
@@ -13,7 +15,8 @@ import { t } from "../i18n/i18n.svelte";
 import { sameValue } from "../compare.utils";
 import { randomId } from "../ids.utils";
 import { strong } from "../text.utils";
-import { StrategySort } from "./strategies.constants";
+import { STAKE_DECIMALS, StrategySort } from "./strategies.constants";
+import { titlesText } from "./accepted-titles";
 
 // ! Virtual until the user says otherwise.
 export const newStrategy = (fresh: BetStrategyType): BetStrategyType => ({
@@ -21,10 +24,13 @@ export const newStrategy = (fresh: BetStrategyType): BetStrategyType => ({
   id: randomId(),
 });
 
+const stakeText = ({ percentage }: PredictionSettingsType): string =>
+  formatPercent(percentage, STAKE_DECIMALS);
+
 const autoName = ({ predictions }: BetStrategyType): string =>
   predictions.strategy === Strategy.RULES
     ? STRATEGY_LABELS[predictions.strategy]()
-    : `${STRATEGY_LABELS[predictions.strategy]()} ${formatPercent(predictions.percentage)}`;
+    : `${STRATEGY_LABELS[predictions.strategy]()} ${stakeText(predictions)}`;
 
 // ! A strategy without a name takes one from its settings, numbered when several would read the
 // same: the ones of before the strategies had names all come so.
@@ -58,12 +64,17 @@ const timingText = ({ timing, ...bets }: PredictionSettingsType): string => {
   }
 };
 
+const ruleText = ({ strategy, outcome_titles }: PredictionSettingsType): string =>
+  strategy === Strategy.OUTCOME_TITLE && outcome_titles.some(({ enabled }) => enabled)
+    ? t.bets_line_titles({ titles: titlesText(outcome_titles) })
+    : STRATEGY_LABELS[strategy]();
+
 // ! What it does, in a few words: its rule, its stake, its moment and its maximum.
 export const strategyLine = ({ predictions }: BetStrategyType): string[] => [
-  STRATEGY_LABELS[predictions.strategy](),
+  ruleText(predictions),
   ...(predictions.strategy === Strategy.RULES
     ? []
-    : [t.bets_line_stake({ percent: strong(formatPercent(predictions.percentage)) })]),
+    : [t.bets_line_stake({ percent: strong(stakeText(predictions)) })]),
   timingText(predictions),
   t.bets_line_maximum({ points: pointsAmount(predictions.max_points) }),
 ];
@@ -364,6 +375,19 @@ export const sortStrategies = (
       Number(b.strategy.real) - Number(a.strategy.real) || (first === second ? 0 : second - first)
     );
   });
+};
+
+// ! Of every strategy together, the most frequent reason first.
+export const skipsByReason = (
+  skips: readonly SkipTotalType[],
+): { skip: PredictionSkip; count: number }[] => {
+  const counts = new Map<PredictionSkip, number>();
+
+  for (const { skip, count } of skips) {
+    counts.set(skip, (counts.get(skip) ?? 0) + count);
+  }
+
+  return [...counts].map(([skip, count]) => ({ skip, count })).sort((a, b) => b.count - a.count);
 };
 
 type BetPlaceType = Pick<StrategyBetType, "at" | "strategy_id" | "prediction_id">;

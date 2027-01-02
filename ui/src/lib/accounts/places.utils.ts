@@ -59,6 +59,9 @@ export type PlacesPlatformType = {
   // ! The app's own support channel, kept out of the account's list count, when it has one and
   // the account is not that channel's own.
   supportLogin: (account: AccountSnapshotType) => string | null;
+  // ! What the free places' tip says while one place watches a channel for neither a campaign nor
+  // channel points. Left out where the platform never does.
+  idlePlace?: () => string;
 };
 
 // ! What the place of the Drop or badge does right now.
@@ -112,7 +115,9 @@ export type PlaceFactsType = {
   alone: boolean;
   drop: DropPlace;
   badge: boolean;
+  // ! Every channel watched but the campaign's own: one watched for neither takes a place too.
   pointsWatched: number;
+  idle: boolean;
   listed: number;
   // ! Every live channel of the list left to watch is paused.
   livePaused: boolean;
@@ -139,7 +144,8 @@ export const placeFacts = (
       : beside && !shared && places >= credited && pointsOn
         ? DropPlace.BESIDE
         : DropPlace.SHARED;
-  const points = account.slots.filter((slot) => slot.purpose.kind === SlotPurposeKind.POINTS);
+  const others = account.slots.filter((slot) => slot.purpose.kind !== SlotPurposeKind.DROP);
+  const idle = others.find((slot) => slot.purpose.kind !== SlotPurposeKind.POINTS);
   const listed = account.settings.channel_points.streamers.filter(
     (streamer) =>
       streamer.enabled &&
@@ -149,8 +155,9 @@ export const placeFacts = (
   );
   const left = listed.flatMap(({ login }) => {
     const view = streamerView(account, login);
+    const left = !view?.watching || idle?.channel.login === login;
 
-    return view?.channel?.live && !view.watching ? [view] : [];
+    return view?.channel?.live && left ? [view] : [];
   });
 
   return {
@@ -165,7 +172,8 @@ export const placeFacts = (
     badge: campaign ? platform.badge(campaign) : false,
     // ! The Drop's channel among the best points channels counts as one of them.
     pointsWatched:
-      points.length + (drop === DropPlace.BESIDE && account.capacity === credited ? 1 : 0),
+      others.length + (drop === DropPlace.BESIDE && account.capacity === credited ? 1 : 0),
+    idle: idle !== undefined,
     listed: listed.length,
     livePaused: left.length > 0 && left.every((view) => view.paused),
     paused: account.status === AccountStatus.PAUSED,
@@ -357,7 +365,7 @@ export const placesNotice = (
   return {
     // ! A title is plain text: its count shows as written, never through the sentence's bold marks.
     title: t.overview_free_title({ count: free, formattedCount: number(free) }),
-    text: `${placesSentence(facts, platform)} ${freeSentence(facts, free, offer)}`,
+    text: `${(facts.idle && platform.idlePlace?.()) || placesSentence(facts, platform)} ${freeSentence(facts, free, offer)}`,
     links: (accountId) =>
       facts.drop === DropPlace.OFF || !platform.beside
         ? masterLinks(accountId)

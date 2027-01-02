@@ -15,7 +15,7 @@
   import { navigate } from "../../lib/state/router";
   import { PAGE_ICONS, Page } from "../../lib/state/state.constants";
   import { ticker } from "../../lib/state/ticker.svelte";
-  import { accountAlert } from "../../platform/accounts";
+  import { accountAlert, slotReason } from "../../platform/accounts";
   import { channelUrl } from "../../platform/links";
   import { PLATFORM_PLACES } from "../../platform/page-views";
   import AccountSlotsNotice from "../AccountSlotsNotice.svelte";
@@ -149,6 +149,7 @@
                 ]}
               >
                 {#each pointsSlots as slot (slot.channel.id + slot.purpose.kind)}
+                  {@const reason = slotReason(slot)}
                   <span
                     class="flex min-w-0 items-center gap-2 @[18.5rem]/points:[&:nth-child(2)]:border-l @[18.5rem]/points:[&:nth-child(2)]:pl-3"
                   >
@@ -176,6 +177,11 @@
                             earned={slot.points.earned_session}
                             align={BalanceAlign.START}
                           />{/if}
+                        {#if reason}
+                          <span class="text-xs text-muted-foreground" data-slot-reason>
+                            <RichText text={reason} />
+                          </span>
+                        {/if}
                       </span>
                     </LinkPair>
                   </span>

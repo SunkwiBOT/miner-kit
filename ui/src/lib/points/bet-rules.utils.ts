@@ -33,8 +33,8 @@ const LINE = new RegExp(
 
 export type RuleBoundsType = Pick<
   CoreLimitsType,
-  | "bet_rule_stake_min_tenths"
-  | "bet_rule_stake_max"
+  | "bet_percentage_min_tenths"
+  | "bet_percentage_max"
   | "bet_rule_chance_min"
   | "bet_rule_chance_max"
   | "bet_stake_min"
@@ -63,8 +63,8 @@ const readRule = (line: string, limits: RuleBoundsType): BetRuleType | null => {
   const fits =
     rule.share <= BET_RULE_SHARE_MAX &&
     isTenth(rule.stake) &&
-    rule.stake >= limits.bet_rule_stake_min_tenths / 10 &&
-    rule.stake <= limits.bet_rule_stake_max &&
+    rule.stake >= limits.bet_percentage_min_tenths / 10 &&
+    rule.stake <= limits.bet_percentage_max &&
     (rule.max_points === undefined ||
       (rule.max_points >= limits.bet_stake_min && rule.max_points <= limits.bet_points_max)) &&
     (rule.chance === undefined ||

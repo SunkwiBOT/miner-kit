@@ -1,4 +1,4 @@
-import { downloadFile } from "./download";
+import { datedFileName, downloadFile } from "./download";
 import { JournalExportView } from "../journal/journal.constants";
 import { LocalApiPermission } from "../bindings/LocalApiPermission";
 import { PasswordOrigin } from "../bindings/PasswordOrigin";
@@ -721,11 +721,7 @@ export const saveJournalFile = async (
 
   const { extension, type } = EXPORT_TYPES[format];
 
-  downloadFile(
-    content,
-    type,
-    `${JOURNAL_EXPORT_FILES[view]}-${new Date().toISOString().slice(0, 10)}.${extension}`,
-  );
+  downloadFile(content, type, datedFileName(JOURNAL_EXPORT_FILES[view], extension));
 
   return null;
 };

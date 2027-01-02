@@ -8,6 +8,7 @@
     TableRow,
   } from "$lib/components/ui/table";
   import { exportBetsToFile } from "../../../lib/api/client";
+  import { datedFileName } from "../../../lib/api/download";
   import { BadgeMeaning } from "../../../lib/badge-meanings.constants";
   import type { AccountSnapshotType } from "../../../lib/bindings/AccountSnapshotType";
   import { BetsShown } from "../../../lib/bindings/BetsShown";
@@ -59,6 +60,8 @@
   import Value from "../../ui/Value.svelte";
   import { MenuAlign } from "../../ui/menu.constants";
   import { AvatarSize } from "../../ui/picture.constants";
+
+  import SkipTotals from "./SkipTotals.svelte";
 
   // ! Every bet of the account's strategies, those with real points and those with virtual ones never
   // together; the paid back ones are counted apart.
@@ -177,10 +180,9 @@
     exporting = true;
 
     try {
-      const day = new Date().toISOString().slice(0, 10);
       const result = await exportBetsToFile(
         { ...query, format },
-        `bets-${day}.${format.toLowerCase()}`,
+        datedFileName("bets", format.toLowerCase()),
       );
 
       if (!result) {
@@ -354,7 +356,12 @@
         </Filter>
       {/snippet}
       {#snippet actions()}
-        <ExportMenu label={t.bets_export} busy={exporting} onexport={exportBets} />
+        <ExportMenu
+          label={t.bets_export}
+          jsonHint={t.bets_export_json_hint}
+          busy={exporting}
+          onexport={exportBets}
+        />
       {/snippet}
     </FilterBar>
     <div class="min-w-0">
@@ -379,6 +386,9 @@
         onchange={(next) => showTab(BETS_SHOWN_PARAM, next)}
       />
     </div>
+    {#if shown === BetsShown.UNBET && answer && answer.skips.length > 0}
+      <SkipTotals skips={answer.skips} login={channel === ALL_BETS ? undefined : channel} />
+    {/if}
     <div bind:clientWidth={width}>
       {#if feed.problem && feed.bets.length === 0}
         <FailedState

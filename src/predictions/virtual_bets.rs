@@ -72,6 +72,7 @@ impl Open {
             channel: &self.channel,
             event: &self.event,
             why,
+            settings: &strategy.predictions,
         }
     }
 
@@ -270,6 +271,7 @@ impl VirtualBets {
                         event: &open.event,
                         outcome_id: &decision.outcome_id,
                         stake: decision.points,
+                        settings: &strategy.predictions,
                     },
                     now,
                 )?;

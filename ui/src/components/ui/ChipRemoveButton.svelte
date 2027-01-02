@@ -12,12 +12,12 @@
   // unless `label` names where it leaves (« Remove from history »).
   type ChipRemoveButtonPropsType = {
     name: string;
-    iconSize: number;
     onclick: () => void;
     label?: string;
+    class?: string;
   };
 
-  let { name, iconSize, onclick, label: named }: ChipRemoveButtonPropsType = $props();
+  let { name, onclick, label: named, class: className }: ChipRemoveButtonPropsType = $props();
 
   const label = $derived(named ?? t.confirm_remove());
 </script>
@@ -29,12 +29,13 @@
       class={cn(
         buttonVariants({ variant: BUTTON_VARIANTS[ButtonVariant.DANGER_GHOST], size: "icon-xs" }),
         "size-5 rounded-full",
+        className,
       )}
       type="button"
       aria-label={`${label} ${name}`}
       {onclick}
     >
-      <Icon name={IconName.X} size={iconSize} />
+      <Icon name={IconName.X} size={12} />
     </button>
   {/snippet}
 </Tip>

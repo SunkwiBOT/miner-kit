@@ -129,7 +129,12 @@
           />
         </div>
       {/if}
-      <PredictionOptions bind:predictions={draft.predictions} real={draft.real} id="strategy" />
+      <PredictionOptions
+        bind:predictions={draft.predictions}
+        real={draft.real}
+        id="strategy"
+        strategyId={draft.id}
+      />
     </div>
   {/if}
   {#snippet footer()}

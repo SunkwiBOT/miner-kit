@@ -7,7 +7,7 @@
   import { number } from "../../../lib/format.utils";
   import { t } from "../../../lib/i18n/i18n.svelte";
   import ChannelAvatar from "../../ui/ChannelAvatar.svelte";
-  import ChipRemoveButton from "../../ui/ChipRemoveButton.svelte";
+  import Chip from "../../ui/Chip.svelte";
   import { BUTTON_VARIANTS, ButtonVariant } from "../../ui/button.constants";
   import { NAMES_SHOWN } from "../../ui/name-list.constants";
   import { AvatarSize } from "../../ui/picture.constants";
@@ -36,14 +36,14 @@
   {#each logins.slice(0, NAMES_SHOWN) as login (login)}
     {@const channel = channelOf(login)}
     {@const name = channel?.display_name ?? login}
-    <span
-      class="inline-flex min-h-8 max-w-full items-center gap-2 rounded-md border pr-1.5 pl-2 text-sm font-semibold"
-      data-channel-chip={login}
-    >
-      <ChannelAvatar url={channel?.avatar_url} {name} size={AvatarSize.XS} live={false} />
-      <span class="min-w-0 truncate">{name}</span>
-      {@render beside?.(login)}
-      <ChipRemoveButton {name} iconSize={14} onclick={() => onremove(login)} />
+    <span class="inline-flex max-w-full" data-channel-chip={login}>
+      <Chip {name} onremove={() => onremove(login)}>
+        <span class="flex min-w-0 items-center gap-2 pl-2 font-semibold">
+          <ChannelAvatar url={channel?.avatar_url} {name} size={AvatarSize.XS} live={false} />
+          <span class="min-w-0 truncate">{name}</span>
+          {@render beside?.(login)}
+        </span>
+      </Chip>
     </span>
   {/each}
   {#if hidden > 0}

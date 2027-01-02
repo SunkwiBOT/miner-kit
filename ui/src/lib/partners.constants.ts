@@ -23,9 +23,12 @@ export const PARTNER_SITES: Record<PartnerId, Omit<PartnerType, "id">> = {
   },
 };
 
-// ! Our products with no site yet: a sentence names them with their logo, never as a link.
-export const UPCOMING_PRODUCTS: readonly Pick<PartnerType, "mark" | "product">[] = [
-  { product: "Tickets", mark: ticketsLogo },
+type PremiumBotType = Pick<PartnerType, "mark" | "product" | "url"> & { id?: PartnerId };
+
+// ! Every bot our Premium covers. Tickets has no `id`: no app names it as its site.
+export const PREMIUM_BOTS: readonly PremiumBotType[] = [
+  ...Object.values(PartnerId).map((id) => ({ id, ...PARTNER_SITES[id] })),
+  { product: "Tickets", url: "https://tickets.sunkwi.com", mark: ticketsLogo },
 ];
 
 export const PARTNERS: readonly PartnerType[] = PARTNER_IDS.map((id) => ({

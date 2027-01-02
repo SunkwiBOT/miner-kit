@@ -412,6 +412,8 @@ pub fn changes_bets(connection: &Connection) -> Result<bool, DatabaseError> {
 // ! Inside the open's transaction, once the tables are there. Settings that are no JSON are left as
 // they are: the read of the accounts tells of them.
 pub fn upgrade(connection: &Connection) -> Result<(), DatabaseError> {
+    super::bets::add_settings_version(connection)?;
+
     let accounts: Vec<(String, String)> = connection
         .prepare(
             "SELECT id, settings FROM account

@@ -554,10 +554,18 @@ pub enum Variable {
     Link,
     CurrentVersion,
     NewVersion,
+    // ! Of a bet: won, lost or refunded, in words then as a coloured dot; what it gave or took, its
+    // stake left out; its stake, its side and its odds when it was placed.
+    Result,
+    ResultIcon,
+    Profit,
+    Stake,
+    Outcome,
+    Odds,
 }
 
 impl Variable {
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 21] = [
         Self::Account,
         Self::Channel,
         Self::Event,
@@ -573,6 +581,12 @@ impl Variable {
         Self::Link,
         Self::CurrentVersion,
         Self::NewVersion,
+        Self::Result,
+        Self::ResultIcon,
+        Self::Profit,
+        Self::Stake,
+        Self::Outcome,
+        Self::Odds,
     ];
 
     pub const fn name(self) -> &'static str {
@@ -592,6 +606,12 @@ impl Variable {
             Self::Link => "link",
             Self::CurrentVersion => "current_version",
             Self::NewVersion => "new_version",
+            Self::Result => "result",
+            Self::ResultIcon => "result_icon",
+            Self::Profit => "profit",
+            Self::Stake => "stake",
+            Self::Outcome => "outcome",
+            Self::Odds => "odds",
         }
     }
 }
@@ -614,12 +634,20 @@ pub mod variables {
     pub const LINK: &str = Variable::Link.name();
     pub const CURRENT_VERSION: &str = Variable::CurrentVersion.name();
     pub const NEW_VERSION: &str = Variable::NewVersion.name();
+    pub const RESULT: &str = Variable::Result.name();
+    pub const RESULT_ICON: &str = Variable::ResultIcon.name();
+    pub const PROFIT: &str = Variable::Profit.name();
+    pub const STAKE: &str = Variable::Stake.name();
+    pub const OUTCOME: &str = Variable::Outcome.name();
+    pub const ODDS: &str = Variable::Odds.name();
 }
 
 // ! What an event is about decides the variables its line may use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Topic {
     Points,
+    BetPlaced,
+    BetResult,
     Drops,
     Update,
     Other,
@@ -631,6 +659,24 @@ impl Topic {
 
         match self {
             Self::Points => &[ACCOUNT, CHANNEL, GAME, EVENT, MESSAGE, POINTS, BALANCE],
+            Self::BetPlaced => &[
+                ACCOUNT, CHANNEL, GAME, EVENT, MESSAGE, POINTS, BALANCE, STAKE, OUTCOME, ODDS,
+            ],
+            Self::BetResult => &[
+                ACCOUNT,
+                CHANNEL,
+                GAME,
+                EVENT,
+                MESSAGE,
+                POINTS,
+                BALANCE,
+                RESULT,
+                RESULT_ICON,
+                PROFIT,
+                STAKE,
+                OUTCOME,
+                ODDS,
+            ],
             Self::Drops => &[
                 ACCOUNT, CHANNEL, GAME, EVENT, MESSAGE, CAMPAIGN, REWARD, MINUTES, REQUIRED,
                 PROGRESS, LINK,
@@ -640,8 +686,15 @@ impl Topic {
         }
     }
 
-    fn all() -> [Self; 4] {
-        [Self::Points, Self::Drops, Self::Update, Self::Other]
+    fn all() -> [Self; 6] {
+        [
+            Self::Points,
+            Self::BetPlaced,
+            Self::BetResult,
+            Self::Drops,
+            Self::Update,
+            Self::Other,
+        ]
     }
 }
 
@@ -877,12 +930,15 @@ impl Line {
         Cow::Owned(Self(kept))
     }
 
-    // ! A variable the event lacks reads as nothing; a link whose address is not a web one once
-    // filled in is its label alone. `%channel%` shows as the channel each target links; inside an
-    // address it is what `value` answers for it, the channel's login.
+    // ! A variable the event lacks reads as nothing, and the part of the line it leaves without any
+    // value goes with it (`without_holes`); a link whose address is not a web one once filled in is
+    // its label alone. `%channel%` shows as the channel each target links; inside an address it is
+    // what `value` answers for it, the channel's login.
     pub fn template(template: &str, value: impl Fn(&str) -> Option<String>) -> Option<Self> {
         let mut links: Vec<Option<String>> = Vec::new();
         let mut segments = Vec::new();
+        let mut filled = Vec::new();
+        let mut missing = Vec::new();
         let mut code = false;
 
         for piece in parse(template).ok()? {
@@ -897,7 +953,15 @@ impl Line {
                 Piece::Text(text) => typed(&text, &mut segments),
                 Piece::Variable(variables::CHANNEL) => segments.push(Segment::Channel),
                 Piece::Variable(name) => {
-                    segments.push(Segment::Text(value(name).unwrap_or_default()));
+                    let value = value(name).filter(|value| !value.is_empty());
+
+                    if value.is_some() {
+                        filled.push(segments.len());
+                    } else {
+                        missing.push(segments.len());
+                    }
+
+                    segments.push(Segment::Text(value.unwrap_or_default()));
                 }
                 Piece::Open(style) => segments.push(Segment::Open(Mark::Style(style))),
                 Piece::Close(style) => segments.push(Segment::Close(Mark::Style(style))),
@@ -918,7 +982,136 @@ impl Line {
             }
         }
 
-        Some(Self(segments))
+        if missing.is_empty() {
+            return Some(Self(segments));
+        }
+
+        let whole = Self(segments);
+        let trimmed = whole.without_holes(&filled, &missing);
+
+        // ! A line that would say nothing any more is told as it was written.
+        Some(if trimmed.shows_text(true) {
+            trimmed
+        } else {
+            whole
+        })
+    }
+
+    // ! « Stake: 500 · Odds: %odds% » with no odds is « Stake: 500 »: between two separators, a part
+    // whose every variable is empty leaves with its words, and so does a whole line made of such
+    // parts. `filled`, `missing`: which segments are the value of a variable.
+    fn without_holes(&self, filled: &[usize], missing: &[usize]) -> Self {
+        let mut parts = Vec::new();
+        let mut part = Part::default();
+
+        for (index, segment) in self.0.iter().enumerate() {
+            match segment {
+                Segment::Text(_) if missing.contains(&index) => part.hole = true,
+                Segment::Text(text) if !filled.contains(&index) => {
+                    let mut rest = text.as_str();
+
+                    while let Some((at, separator)) = next_separator(rest) {
+                        part.segments.push(Segment::Text(rest[..at].to_owned()));
+                        rest = &rest[at + separator.len()..];
+                        parts.push(std::mem::replace(
+                            &mut part,
+                            Part {
+                                separator,
+                                ..Part::default()
+                            },
+                        ));
+                    }
+
+                    part.segments.push(Segment::Text(rest.to_owned()));
+                }
+                _ => {
+                    part.kept |= !matches!(segment, Segment::Open(_) | Segment::Close(_));
+                    part.segments.push(segment.clone());
+                }
+            }
+        }
+
+        parts.push(part);
+
+        let mut written = Vec::new();
+        let mut line_starts = true;
+        let mut told = false;
+
+        for part in parts {
+            line_starts |= part.separator == LINE_BREAK;
+
+            let leaves = part.hole && !part.kept;
+
+            if !leaves {
+                let separator = match line_starts {
+                    true if told => LINE_BREAK,
+                    true => "",
+                    false => part.separator,
+                };
+
+                push_text(&mut written, separator);
+                line_starts = false;
+                told = true;
+            }
+
+            for segment in part.segments {
+                match segment {
+                    Segment::Text(text) if !leaves => push_text(&mut written, &text),
+                    // ! A style opened or closed there still is, for the parts around it.
+                    Segment::Open(_) | Segment::Close(_) => push_mark(&mut written, segment),
+                    Segment::Mention(_) | Segment::Channel => written.push(segment),
+                    Segment::Text(_) => {}
+                }
+            }
+        }
+
+        Self(written)
+    }
+}
+
+const LINE_BREAK: &str = "\n";
+const SEPARATORS: [&str; 7] = [
+    LINE_BREAK,
+    " \u{b7} ",
+    " \u{2022} ",
+    " | ",
+    " - ",
+    " \u{2013} ",
+    " \u{2014} ",
+];
+
+#[derive(Default)]
+struct Part {
+    // ! What stands before it.
+    separator: &'static str,
+    segments: Vec<Segment>,
+    // ! A variable with no value; anything the message is about: a value, the channel, a mention.
+    hole: bool,
+    kept: bool,
+}
+
+fn next_separator(text: &str) -> Option<(usize, &'static str)> {
+    SEPARATORS
+        .into_iter()
+        .filter_map(|separator| Some((text.find(separator)?, separator)))
+        .min_by_key(|(at, _)| *at)
+}
+
+fn push_text(written: &mut Vec<Segment>, text: &str) {
+    match written.last_mut() {
+        _ if text.is_empty() => {}
+        Some(Segment::Text(before)) => before.push_str(text),
+        _ => written.push(Segment::Text(text.to_owned())),
+    }
+}
+
+// ! A style with nothing left in it is not written: each target would show its bare markers.
+fn push_mark(written: &mut Vec<Segment>, mark: Segment) {
+    match (written.last(), &mark) {
+        (Some(Segment::Open(open)), Segment::Close(close)) if open == close => {
+            written.pop();
+        }
+        _ => written.push(mark),
     }
 }
 

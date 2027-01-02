@@ -1,5 +1,6 @@
 <script lang="ts">
   import { exportPredictionsToFile } from "../../lib/api/client";
+  import { datedFileName } from "../../lib/api/download";
   import { ExportFormat } from "../../lib/bindings/ExportFormat";
   import { number } from "../../lib/format.utils";
   import { t } from "../../lib/i18n/i18n.svelte";
@@ -21,7 +22,7 @@
 
     try {
       const { since, until } = periodRange(period, Date.now());
-      const filename = `predictions-${new Date().toISOString().slice(0, 10)}.${format.toLowerCase()}`;
+      const filename = datedFileName("predictions", format.toLowerCase());
       const result = await exportPredictionsToFile(
         { account_ids: accountIds, channels: undefined, since, until, format },
         filename,

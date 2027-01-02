@@ -47,6 +47,12 @@ const VARIABLE_LABELS: Record<NotificationVariable, () => string> = {
   link: () => t.notify_var_link({ domain: siteHost() }),
   current_version: () => t.notify_var_current_version(),
   new_version: () => t.notify_var_new_version(),
+  result: () => t.bets_col_result(),
+  result_icon: () => t.notify_var_result_icon(),
+  profit: () => t.bets_net(),
+  stake: () => t.bets_col_stake(),
+  outcome: () => t.streamer_outcome_title(),
+  odds: () => t.filter_by_odds(),
 };
 
 // ! A name the miner gives that the page has no label for reads as itself.

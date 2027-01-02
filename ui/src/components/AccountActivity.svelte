@@ -1,10 +1,9 @@
 <script lang="ts">
-  import type { PointsReason } from "../lib/bindings/PointsReason";
   import ChannelAvatar from "./ui/ChannelAvatar.svelte";
   import type { AccountSnapshotType } from "../lib/bindings/AccountSnapshotType";
   import { categoryArt, categoryPageUrl } from "../lib/catalogue/categories.utils";
-  import { MinerKind } from "../lib/bindings/MinerKind";
   import { SlotPurposeKind } from "../lib/bindings/SlotPurposeKind";
+  import { slotReason } from "../platform/accounts";
   import { channelUrl } from "../platform/links";
   import AccountSlotsNotice from "./AccountSlotsNotice.svelte";
   import DropNow from "./DropNow.svelte";
@@ -18,6 +17,7 @@
   import PointsBalance from "./ui/PointsBalance.svelte";
   import MiningBadge from "./ui/MiningBadge.svelte";
   import PointsReasonBadge from "./ui/PointsReasonBadge.svelte";
+  import RichText from "./ui/RichText.svelte";
   import ViewerCount from "./ui/ViewerCount.svelte";
   import { AvatarSize, ThumbSize } from "./ui/picture.constants";
   import { BalanceAlign } from "./ui/ui.constants";
@@ -36,12 +36,6 @@
   let { account, slots, notice, rewards }: AccountActivityPropsType = $props();
 </script>
 
-{#snippet points(reason: PointsReason | null)}
-  <span class="flex flex-wrap gap-1.5">
-    <MiningBadge of={{ miner: MinerKind.POINTS }} />{#if reason}<PointsReasonBadge {reason} />{/if}
-  </span>
-{/snippet}
-
 {#each slots as slot (slot.channel.id + slot.purpose.kind)}
   {#if slot.drop}
     <DropNow
@@ -52,6 +46,7 @@
       class="border-b px-5 py-4 last:border-b-0"
     />
   {:else}
+    {@const reason = slot.purpose.kind === SlotPurposeKind.POINTS ? null : slotReason(slot)}
     <div class="@container border-b px-5 py-4 last:border-b-0">
       <div
         class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3.5 gap-y-1.5 @sm:grid-cols-[auto_minmax(0,1fr)_auto]"
@@ -66,9 +61,12 @@
             />
           </LinkTwin>
           <div class="flex min-w-0 flex-col gap-1">
-            {@render points(
-              slot.purpose.kind === SlotPurposeKind.POINTS ? slot.purpose.reason : null,
-            )}
+            <span class="flex flex-wrap gap-1.5">
+              <MiningBadge of={{ miner: slot.miner }} />
+              {#if slot.purpose.kind === SlotPurposeKind.POINTS}
+                <PointsReasonBadge reason={slot.purpose.reason} />
+              {/if}
+            </span>
             <!-- ! One line, the name with its viewers right of it then the category, wrapping between
                  the two only when the card has no room: the count never leaves its name's line, and
                  keeps the room of a longer one, so no « · » follows it. -->
@@ -112,7 +110,15 @@
           {/if}
           {#if rewards === CampaignRewards.LIST}<ChannelChoice {account} {slot} />{/if}
         </div>
-        <div class="col-span-full min-w-0"><SlotWatched {slot} /></div>
+        <div class="col-span-full flex min-w-0 flex-col gap-1">
+          <!-- ! A points channel's badge tells its reason already. -->
+          {#if reason}
+            <p class="text-hint text-muted-foreground" data-slot-reason>
+              <RichText text={reason} />
+            </p>
+          {/if}
+          <SlotWatched {slot} />
+        </div>
       </div>
     </div>
   {/if}

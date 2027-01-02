@@ -141,8 +141,10 @@ export const peopleMarkers = (from: number, count: number): string => {
 export const list = (items: string[]): string =>
   listFormat(locale.current, { type: "disjunction" }).format(items);
 
-export const formatPercent = (value: number): string =>
-  numberFormat(locale.current, { style: "percent", maximumFractionDigits: 0 }).format(value / 100);
+export const formatPercent = (value: number, decimals = 0): string =>
+  numberFormat(locale.current, { style: "percent", maximumFractionDigits: decimals }).format(
+    value / 100,
+  );
 
 // ! A short duration and the count it leads with, which picks a sentence's plural around it.
 const shortSpan = (ms: number): { text: string; count: number } => {

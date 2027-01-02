@@ -16,7 +16,7 @@
   } from "../../../platform/points";
   import StreamerBalance from "../../../platform/StreamerBalance.svelte";
   import { supportChannelOf } from "../../../platform/support";
-  import { PARTNERS, UPCOMING_PRODUCTS } from "../../../lib/partners.constants";
+  import { PREMIUM_BOTS } from "../../../lib/partners.constants";
   import { t } from "../../../lib/i18n/i18n.svelte";
   import Badge from "../../ui/Badge.svelte";
   import ChannelAvatar from "../../ui/ChannelAvatar.svelte";
@@ -62,10 +62,6 @@
   // ! The support channel's row wears the premium its points earn: a crown on its picture, the
   // « Support » badge, and the crowned bots that premium covers, each logo its site's link.
   const support = $derived(streamer.login === supportChannelOf(account));
-  const bots = [
-    ...PARTNERS.map(({ product, mark, url }) => ({ product, mark, url })),
-    ...UPCOMING_PRODUCTS.map(({ product, mark }) => ({ product, mark, url: null })),
-  ];
   const cut = $derived(nameWidth > nameRoom);
 
   // ! The list picks one placement for every row: each row reports whether its lines at their natural width and its balance fit side by side.
@@ -198,30 +194,19 @@
         </span>
         {#if support}
           <span class="flex items-center gap-2 pt-2" data-support-bots-crowned>
-            {#each bots as bot (bot.product)}
+            {#each PREMIUM_BOTS as bot (bot.product)}
               <Tip text={bot.product}>
                 {#snippet children(props)}
-                  {#if bot.url}
-                    <a
-                      {...props}
-                      href={bot.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      class="relative inline-flex transition-transform hover:scale-[1.08]"
-                      aria-label={bot.product}
-                    >
-                      {@render crownedMark(bot.mark)}
-                    </a>
-                  {:else}
-                    <span
-                      {...props}
-                      class="relative inline-flex"
-                      role="img"
-                      aria-label={bot.product}
-                    >
-                      {@render crownedMark(bot.mark)}
-                    </span>
-                  {/if}
+                  <a
+                    {...props}
+                    href={bot.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    class="relative inline-flex transition-transform hover:scale-[1.08]"
+                    aria-label={bot.product}
+                  >
+                    {@render crownedMark(bot.mark)}
+                  </a>
                 {/snippet}
               </Tip>
             {/each}

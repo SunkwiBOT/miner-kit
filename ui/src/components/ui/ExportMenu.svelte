@@ -18,9 +18,19 @@
   } from "./button.constants";
   import { MENU_DESCRIBED_WIDTH_CLASSES, MENU_EDGE_GAP, MENU_ITEM_CLASSES } from "./menu.constants";
 
+  type ExportMenuPropsType = {
+    label: () => string;
+    busy: boolean;
+    onexport: (format: ExportFormat) => void;
+    // ! What its JSON holds beside the same fields.
+    jsonHint?: () => string;
+  };
+
+  let { label, busy, onexport, jsonHint }: ExportMenuPropsType = $props();
+
   // ! One chevron menu for every export (the Journal's, the predictions'…): CSV and JSON side by
   // side, each with its own one-line hint.
-  const ENTRIES = [
+  const ENTRIES = $derived([
     {
       format: ExportFormat.CSV,
       label: () => t.journal_export_csv(),
@@ -29,17 +39,9 @@
     {
       format: ExportFormat.JSON,
       label: () => t.journal_export_json(),
-      hint: () => t.journal_export_json_hint(),
+      hint: () => jsonHint?.() ?? t.journal_export_json_hint(),
     },
-  ];
-
-  type ExportMenuPropsType = {
-    label: () => string;
-    busy: boolean;
-    onexport: (format: ExportFormat) => void;
-  };
-
-  let { label, busy, onexport }: ExportMenuPropsType = $props();
+  ]);
 
   let open = $state(false);
 

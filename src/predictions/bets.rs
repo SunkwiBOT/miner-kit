@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use jiff::Timestamp;
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 
 use super::decision::{odds_after, Skip, Verdict, MIN_PREDICTION_POINTS};
@@ -34,7 +34,17 @@ CREATE TABLE IF NOT EXISTS strategy_bet (
     payout        INTEGER,
     settled_at    INTEGER,
     skip          TEXT,
+    settings_version INTEGER,
     PRIMARY KEY (account_id, strategy_id, prediction_id, real)
+) STRICT;
+CREATE TABLE IF NOT EXISTS strategy_settings (
+    account_id  TEXT NOT NULL REFERENCES account(id) ON DELETE CASCADE,
+    strategy_id TEXT NOT NULL,
+    version     INTEGER NOT NULL,
+    since       INTEGER NOT NULL,
+    settings    TEXT NOT NULL,
+    PRIMARY KEY (account_id, strategy_id, version),
+    UNIQUE (account_id, strategy_id, settings)
 ) STRICT;
 CREATE INDEX IF NOT EXISTS strategy_bet_at
     ON strategy_bet(account_id, real, at, strategy_id, prediction_id);
@@ -45,6 +55,64 @@ CREATE INDEX IF NOT EXISTS strategy_bet_open ON strategy_bet(account_id, predict
     WHERE stake IS NOT NULL AND settled_at IS NULL;
 CREATE INDEX IF NOT EXISTS strategy_bet_unbet ON strategy_bet(at) WHERE stake IS NULL;
 ";
+
+// ! A folder of before the bets named their settings has the table without its column.
+pub(super) fn add_settings_version(connection: &Connection) -> Result<(), DatabaseError> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('strategy_bet')
+                       WHERE name = 'settings_version')",
+        [],
+        |row| row.get(0),
+    )?;
+
+    if !present {
+        connection.execute_batch("ALTER TABLE strategy_bet ADD COLUMN settings_version INTEGER")?;
+    }
+
+    Ok(())
+}
+
+// ! The number a strategy's settings are known by, from 1: the same settings keep theirs, even after
+// others were tried. On or off is not one of them: one that is off decides nothing.
+fn settings_version(
+    connection: &Connection,
+    account_id: &str,
+    strategy_id: &str,
+    settings: &PredictionSettings,
+    now: Timestamp,
+) -> Result<Option<i64>, DatabaseError> {
+    let read = |error| unreadable("the settings of a strategy", error);
+    let mut settings = serde_json::to_value(settings).map_err(read)?;
+
+    if let Some(settings) = settings.as_object_mut() {
+        settings.remove("enabled");
+    }
+
+    let settings = settings.to_string();
+    let known: Option<i64> = connection
+        .prepare_cached(
+            "SELECT version FROM strategy_settings
+             WHERE account_id = ?1 AND strategy_id = ?2 AND settings = ?3",
+        )?
+        .query_row(params![account_id, strategy_id, settings], |row| row.get(0))
+        .optional()?;
+
+    if known.is_some() {
+        return Ok(known);
+    }
+
+    Ok(connection
+        .query_row(
+            "INSERT INTO strategy_settings(account_id, strategy_id, version, since, settings)
+             SELECT ?1, ?2, COALESCE(MAX(version), 0) + 1, ?4, ?3 FROM strategy_settings
+             WHERE account_id = ?1 AND strategy_id = ?2
+             HAVING EXISTS (SELECT 1 FROM account WHERE id = ?1)
+             RETURNING version",
+            params![account_id, strategy_id, settings, now.as_millisecond()],
+            |row| row.get(0),
+        )
+        .optional()?)
+}
 
 // ! A prediction let go is a line of the Journal: kept as long (`?1`), `?2` at a time.
 pub const PRUNE_UNBET_SQL: &str = "DELETE FROM strategy_bet WHERE rowid IN
@@ -106,6 +174,7 @@ pub struct Bet<'a> {
     pub event: &'a PredictionEvent,
     pub outcome_id: &'a str,
     pub stake: i64,
+    pub settings: &'a PredictionSettings,
 }
 
 // ! In place of a line that said why there was no bet yet, never of a bet: one prediction, one bet.
@@ -120,16 +189,17 @@ pub(super) fn write_bet(
         .outcomes
         .iter()
         .position(|outcome| outcome.id == bet.outcome_id);
+    let version = settings_version(connection, account_id, bet.strategy_id, bet.settings, now)?;
 
     connection.execute(
         "INSERT INTO strategy_bet(account_id, strategy_id, prediction_id, real, channel, at, title,
-                                  outcome, pick, odds, stake)
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
+                                  outcome, pick, odds, stake, settings_version)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12
          WHERE EXISTS (SELECT 1 FROM account WHERE id = ?1)
          ON CONFLICT(account_id, strategy_id, prediction_id, real) DO UPDATE SET
              channel = excluded.channel, at = excluded.at, title = excluded.title,
              outcome = excluded.outcome, pick = excluded.pick, odds = excluded.odds,
-             stake = excluded.stake, skip = NULL
+             stake = excluded.stake, skip = NULL, settings_version = excluded.settings_version
          WHERE strategy_bet.stake IS NULL",
         params![
             account_id,
@@ -143,6 +213,7 @@ pub(super) fn write_bet(
             side.map(|side| bet.event.outcomes[side].title.as_str()),
             side.map(|side| odds_after(bet.event, side, bet.stake)),
             bet.stake,
+            version,
         ],
     )?;
 
@@ -157,6 +228,7 @@ pub struct LetGo<'a> {
     pub channel: &'a str,
     pub event: &'a PredictionEvent,
     pub why: NoBet,
+    pub settings: &'a PredictionSettings,
 }
 
 pub fn write_no_bet(
@@ -165,14 +237,22 @@ pub fn write_no_bet(
     let_go: &LetGo<'_>,
     now: Timestamp,
 ) -> Result<(), DatabaseError> {
+    let version = settings_version(
+        connection,
+        account_id,
+        let_go.strategy_id,
+        let_go.settings,
+        now,
+    )?;
+
     connection.execute(
         "INSERT INTO strategy_bet(account_id, strategy_id, prediction_id, real, channel, at, title,
-                                  skip)
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
+                                  skip, settings_version)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9
          WHERE EXISTS (SELECT 1 FROM account WHERE id = ?1)
          ON CONFLICT(account_id, strategy_id, prediction_id, real) DO UPDATE SET
              channel = excluded.channel, at = excluded.at, title = excluded.title,
-             skip = excluded.skip
+             skip = excluded.skip, settings_version = excluded.settings_version
          WHERE strategy_bet.stake IS NULL",
         params![
             account_id,
@@ -184,10 +264,43 @@ pub fn write_no_bet(
             let_go.event.title,
             serde_json::to_string(&let_go.why)
                 .map_err(|error| unreadable("why a prediction has no bet", error))?,
+            version,
         ],
     )?;
 
     Ok(())
+}
+
+// ! The app's own bet on a prediction, as it was placed: known after a restart too.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlacedBet {
+    pub stake: i64,
+    pub outcome: Option<String>,
+    pub odds: Option<f64>,
+}
+
+pub fn placed_bet(
+    database: &impl Database,
+    account_id: &str,
+    prediction_id: &str,
+) -> Result<Option<PlacedBet>, DatabaseError> {
+    let connection = database.connection();
+    let placed = connection
+        .query_row(
+            "SELECT stake, pick, odds FROM strategy_bet
+             WHERE account_id = ?1 AND prediction_id = ?2 AND real AND stake IS NOT NULL",
+            params![account_id, prediction_id],
+            |row| {
+                Ok(PlacedBet {
+                    stake: row.get(0)?,
+                    outcome: row.get(1)?,
+                    odds: row.get(2)?,
+                })
+            },
+        )
+        .optional()?;
+
+    Ok(placed)
 }
 
 pub(super) fn write_stake(
@@ -254,12 +367,21 @@ pub fn forget_removed(
     strategies: &[BetStrategy],
 ) -> Result<(), DatabaseError> {
     let kept: Vec<&str> = strategies.iter().map(|one| one.id.as_str()).collect();
+    let kept = serde_json::Value::from(kept).to_string();
+    let mut connection = database.connection();
+    let transaction = connection.transaction()?;
 
-    database.connection().execute(
-        "DELETE FROM strategy_bet
-         WHERE account_id = ?1 AND strategy_id NOT IN (SELECT value FROM json_each(?2))",
-        params![account_id, serde_json::Value::from(kept).to_string()],
-    )?;
+    for table in ["strategy_bet", "strategy_settings"] {
+        transaction.execute(
+            &format!(
+                "DELETE FROM {table}
+                 WHERE account_id = ?1 AND strategy_id NOT IN (SELECT value FROM json_each(?2))"
+            ),
+            params![account_id, kept],
+        )?;
+    }
+
+    transaction.commit()?;
 
     Ok(())
 }
@@ -350,9 +472,7 @@ impl Sums {
         settled: bool,
     ) {
         let change = match result {
-            // ! Given back: it says nothing of the strategy.
-            Some(BetResult::Refund) => 0,
-            Some(_) => payout - stake,
+            Some(result) => result.net(stake, payout),
             None if settled => 0,
             None => -stake,
         };
@@ -583,6 +703,19 @@ pub struct StrategyBet {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub no_bet: Option<NoBet>,
+    // ! Which of its strategy's settings decided it, for the bets of since they are kept.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub settings_version: Option<u32>,
+}
+
+// ! How many predictions a strategy let go for one reason.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(rename = "SkipTotalType"))]
+pub struct SkipTotal {
+    pub strategy_id: String,
+    pub skip: Skip,
+    pub count: u32,
 }
 
 // ! Of the whole choice, whatever the page and the state shown. Refunds are in neither the net, the
@@ -608,6 +741,8 @@ pub struct StrategyTotals {
 pub struct StrategyHistory {
     pub bets: Vec<StrategyBet>,
     pub totals: StrategyTotals,
+    // ! Of the whole choice too, the most frequent first.
+    pub skips: Vec<SkipTotal>,
     // ! Where the account's strategies ever bet these points: one no longer listed is here too.
     pub channels: Vec<String>,
     pub more: bool,
@@ -639,6 +774,36 @@ fn chosen<'a>(query: &'a StrategyHistoryQuery, since: &'a Option<i64>) -> Chosen
     }
 
     Chosen { condition, named }
+}
+
+fn skip_totals(
+    connection: &Connection,
+    query: &StrategyHistoryQuery,
+) -> Result<Vec<SkipTotal>, DatabaseError> {
+    let since = query.since.map(|at| at.as_millisecond());
+    let Chosen { condition, named } = chosen(query, &since);
+    let rows: Vec<(String, Option<String>, u32)> = connection
+        .prepare(&format!(
+            "SELECT b.strategy_id, json_extract(b.skip, '$.skip') AS reason, COUNT(*) AS count
+             FROM strategy_bet b WHERE {condition} AND b.stake IS NULL
+             GROUP BY b.strategy_id, reason ORDER BY count DESC, reason, b.strategy_id"
+        ))?
+        .query_map(named.as_slice(), |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+
+    // ! A reason a later version wrote is left out, as in the lines.
+    Ok(rows
+        .into_iter()
+        .filter_map(|(strategy_id, reason, count)| {
+            Some(SkipTotal {
+                strategy_id,
+                skip: serde_json::from_value(reason?.into()).ok()?,
+                count,
+            })
+        })
+        .collect())
 }
 
 fn read_bets(
@@ -675,7 +840,7 @@ fn read_bets(
 
     let mut statement = connection.prepare(&format!(
         "SELECT b.strategy_id, b.prediction_id, b.channel, b.at, b.title, b.pick, b.odds,
-                b.stake, b.result, b.payout, b.settled_at IS NOT NULL, b.skip
+                b.stake, b.result, b.payout, b.settled_at IS NOT NULL, b.skip, b.settings_version
          FROM strategy_bet b WHERE {condition}
          ORDER BY b.at DESC, b.strategy_id DESC, b.prediction_id DESC LIMIT :limit"
     ))?;
@@ -717,6 +882,7 @@ fn read_bets(
             no_bet: row
                 .get::<_, Option<String>>(11)?
                 .and_then(|skip| serde_json::from_str(&skip).ok()),
+            settings_version: row.get(12)?,
         });
     }
 
@@ -772,6 +938,7 @@ pub fn history(
     Ok(StrategyHistory {
         bets,
         totals,
+        skips: skip_totals(&connection, query)?,
         channels,
         more,
     })
@@ -819,7 +986,32 @@ struct ExportedBet {
     points: &'static str,
 }
 
-const CSV_HEADER: [&str; 16] = [
+// ! What the lines of a file refer to: each strategy's settings by their version, and how many
+// predictions it let go for each reason, whatever bets the file shows.
+#[derive(Serialize)]
+struct ExportedStrategy {
+    strategy_id: String,
+    strategy: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    starting_balance: Option<u32>,
+    settings: Vec<ExportedSettings>,
+    skips: BTreeMap<String, u32>,
+}
+
+#[derive(Serialize)]
+struct ExportedSettings {
+    version: u32,
+    since: Timestamp,
+    settings: serde_json::Value,
+}
+
+#[derive(Serialize)]
+struct ExportFile<'a> {
+    strategies: Vec<ExportedStrategy>,
+    bets: &'a [ExportedBet],
+}
+
+const CSV_HEADER: [&str; 17] = [
     "Date",
     "Account",
     "Channel",
@@ -836,7 +1028,71 @@ const CSV_HEADER: [&str; 16] = [
     "Skip reason",
     "Skip value",
     "Skip required",
+    "Settings version",
 ];
+
+fn exported_settings(
+    connection: &Connection,
+    account_id: &str,
+    strategy_id: &str,
+) -> Result<Vec<ExportedSettings>, DatabaseError> {
+    let rows: Vec<(u32, i64, String)> = connection
+        .prepare_cached(
+            "SELECT version, since, settings FROM strategy_settings
+             WHERE account_id = ?1 AND strategy_id = ?2 ORDER BY version",
+        )?
+        .query_map(params![account_id, strategy_id], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+
+    rows.into_iter()
+        .map(|(version, since, settings)| {
+            Ok(ExportedSettings {
+                version,
+                since: Timestamp::from_millisecond(since)
+                    .map_err(|_| unreadable("the date of a strategy's settings", "out of range"))?,
+                settings: serde_json::from_str(&settings)
+                    .map_err(|error| unreadable("the settings of a strategy", error))?,
+            })
+        })
+        .collect()
+}
+
+fn exported_strategies(
+    connection: &Connection,
+    query: &StrategyHistoryQuery,
+    strategies: &[BetStrategy],
+    names: &HashMap<&str, String>,
+) -> Result<Vec<ExportedStrategy>, DatabaseError> {
+    let mut skips: HashMap<String, BTreeMap<String, u32>> = HashMap::new();
+
+    for total in skip_totals(connection, query)? {
+        skips
+            .entry(total.strategy_id)
+            .or_default()
+            .insert(enum_name(total.skip), total.count);
+    }
+
+    strategies
+        .iter()
+        .filter(|strategy| {
+            query
+                .strategy_id
+                .as_ref()
+                .is_none_or(|id| *id == strategy.id)
+        })
+        .map(|strategy| {
+            Ok(ExportedStrategy {
+                strategy_id: strategy.id.clone(),
+                strategy: names.get(strategy.id.as_str()).cloned().unwrap_or_default(),
+                starting_balance: (!query.real).then_some(strategy.balance),
+                settings: exported_settings(connection, &query.account_id, &strategy.id)?,
+                skips: skips.remove(&strategy.id).unwrap_or_default(),
+            })
+        })
+        .collect()
+}
 
 fn enum_name(value: impl Serialize) -> String {
     match serde_json::to_value(value) {
@@ -885,22 +1141,20 @@ pub fn export(
     strategies: &[BetStrategy],
     limit: usize,
 ) -> Result<BetsExport, DatabaseError> {
-    let mut bets = read_bets(
-        &database.connection(),
-        &StrategyHistoryQuery {
-            account_id: query.account_id.clone(),
-            real: query.real,
-            strategy_id: query.strategy_id.clone(),
-            channel: query.channel.clone(),
-            since: query.since,
-            shown: query.shown,
-            before_at: None,
-            before_strategy: None,
-            before_prediction: None,
-            limit: None,
-        },
-        limit.saturating_add(1),
-    )?;
+    let connection = database.connection();
+    let chosen = StrategyHistoryQuery {
+        account_id: query.account_id.clone(),
+        real: query.real,
+        strategy_id: query.strategy_id.clone(),
+        channel: query.channel.clone(),
+        since: query.since,
+        shown: query.shown,
+        before_at: None,
+        before_strategy: None,
+        before_prediction: None,
+        limit: None,
+    };
+    let mut bets = read_bets(&connection, &chosen, limit.saturating_add(1))?;
     let truncated = bets.len() > limit;
 
     bets.truncate(limit);
@@ -920,8 +1174,11 @@ pub fn export(
         })
         .collect();
     let content = match query.format {
-        ExportFormat::Json => serde_json::to_string_pretty(&rows)
-            .map_err(|error| unreadable("the bets to export", error))?,
+        ExportFormat::Json => serde_json::to_string_pretty(&ExportFile {
+            strategies: exported_strategies(&connection, &chosen, strategies, &names)?,
+            bets: &rows,
+        })
+        .map_err(|error| unreadable("the bets to export", error))?,
         ExportFormat::Csv => csv(&rows),
     };
 
@@ -969,6 +1226,7 @@ fn csv(rows: &[ExportedBet]) -> String {
                 &no_bet.map(|why| enum_name(why.skip)).unwrap_or_default(),
                 &number(no_bet.and_then(|why| why.balance.or(why.count))),
                 &number(no_bet.and_then(|why| why.required.map(i64::from))),
+                &number(bet.settings_version.map(i64::from)),
             ],
         );
     }

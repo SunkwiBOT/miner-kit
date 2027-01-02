@@ -71,7 +71,7 @@
           size={AvatarSize.SM}
           live={isLive(streamer.login)}
         />
-        <ChipRemoveButton {name} iconSize={11} onclick={() => (removing = streamer.login)} />
+        <ChipRemoveButton {name} onclick={() => (removing = streamer.login)} />
       </li>
     {/each}
   </NameList>

@@ -72,6 +72,7 @@ pub struct Placing<'a> {
     pub login: &'a str,
     pub outcome_id: &'a str,
     pub stake: i64,
+    pub settings: &'a PredictionSettings,
 }
 
 #[derive(Debug, Clone)]
@@ -194,6 +195,7 @@ fn write_placing(
             event: placing.event,
             outcome_id: placing.outcome_id,
             stake: placing.stake,
+            settings: placing.settings,
         },
         now,
     )?;

@@ -8,7 +8,7 @@
     extensionTerm,
     shownLogos,
   } from "../../lib/brands/brand-terms.utils";
-  import type { BrandType } from "../../lib/brands/brands.constants";
+  import type { ControlBrandType } from "../../lib/brands/brands.constants";
   import type { IconName } from "../../lib/icons.constants";
   import { BoxArtSize } from "../../lib/format.constants";
   import { boxArt } from "../../lib/format.utils";
@@ -82,10 +82,10 @@
     ),
   );
 
-  const linkBrand = (link: TextLinkType): BrandType | undefined =>
+  const linkBrand = (link: TextLinkType): ControlBrandType | undefined =>
     link.control
       ? controlTerms(link.label).flatMap((term) =>
-          typeof term !== "string" && term.kind === BrandTermKind.BRAND ? [term.brand] : [],
+          typeof term !== "string" && term.kind === BrandTermKind.CONTROL ? [term.brand] : [],
         )[0]
       : undefined;
 
@@ -93,7 +93,7 @@
     control
       ? shownLogos(
           parts.map(({ part }) =>
-            part.kind === RichTextPartKind.TERM && part.term.kind === BrandTermKind.BRAND
+            part.kind === RichTextPartKind.TERM && part.term.kind === BrandTermKind.CONTROL
               ? part.term.brand
               : undefined,
           ),
@@ -182,20 +182,20 @@ opening on it in its `head`, on the same line. -->
           }
         : part.link}
       size={LinkSize.MD}
-    />{:else if part.kind === RichTextPartKind.TERM && control && part.term.kind === BrandTermKind.BRAND}<!--
+    />{:else if part.kind === RichTextPartKind.TERM}{#if part.term.kind === BrandTermKind.CONTROL}<!--
       ! Inline, not a flex box: a browser names a control with a space after an inline flex box, so
       « Kick Alerts… » would be read « Kick Alerts … ».
     --><span
-      class="whitespace-nowrap"
-      data-control-brand={part.term.brand.name}
-    >
-      {#if logos[index]}<span class={cn(INLINE_PICTURE_CLASSES, INLINE_PICTURE_END_GAP_CLASSES)}>
-          <BrandLogo logo={part.term.brand.logo} />
-        </span>{/if}{part.term.text}
-    </span>{:else if part.kind === RichTextPartKind.TERM}<BrandLink
-      term={part.term}
-      mark={LinkMark.END}
-    />{:else if part.kind === RichTextPartKind.EXTENSION && (plain || control)}{part.text}{:else if part.kind === RichTextPartKind.EXTENSION}<BrandLink
+        class="whitespace-nowrap"
+        data-control-brand={part.term.brand.name}
+      >
+        {#if logos[index]}<span class={cn(INLINE_PICTURE_CLASSES, INLINE_PICTURE_END_GAP_CLASSES)}>
+            <BrandLogo logo={part.term.brand.logo} />
+          </span>{/if}{part.term.text}
+      </span>{:else}<BrandLink
+        term={part.term}
+        mark={LinkMark.END}
+      />{/if}{:else if part.kind === RichTextPartKind.EXTENSION && (plain || control)}{part.text}{:else if part.kind === RichTextPartKind.EXTENSION}<BrandLink
       term={extensionTerm(part.text)}
       mark={LinkMark.END}
     />{:else if part.kind === RichTextPartKind.CODE}<InlineCode

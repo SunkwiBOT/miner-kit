@@ -1,3 +1,4 @@
+import { datedFileName } from "../api/download";
 import type { AccountSettingsType } from "../bindings/AccountSettingsType";
 import type { AccountSnapshotType } from "../bindings/AccountSnapshotType";
 import { AccountsFileProblem } from "../bindings/AccountsFileProblem";
@@ -11,6 +12,7 @@ import type { PredictionSettingsType } from "../bindings/PredictionSettingsType"
 import type { StreamerSettingsType } from "../bindings/StreamerSettingsType";
 import { sameValue } from "../compare.utils";
 import { randomId } from "../ids.utils";
+import { asTitle, mergeFilters, mergeTitles } from "../points/accepted-titles";
 import { fromElsewhere } from "../points/follow-sync.utils";
 import { realStrategyOf, virtualStrategiesOf, withOwnStrategies } from "../points/strategies";
 import { type ChannelOwnerType, withoutOwnChannel } from "./own-channel";
@@ -33,6 +35,10 @@ const SAID_WHEN_UNSET = ["filter", "min_odds", "loss_limit"] as const;
 
 type FilePredictionsType = Omit<PredictionSettingsType, (typeof SAID_WHEN_UNSET)[number]> & {
   [Key in (typeof SAID_WHEN_UNSET)[number]]?: PredictionSettingsType[Key] | null;
+} & {
+  // ! What a file of before the lists of titles holds.
+  outcome_title?: string;
+  title_filter?: string;
 };
 
 type FileStrategyType = Omit<BetStrategyType, "predictions"> & {
@@ -205,10 +211,10 @@ export const settingsFile = (
 // ! The names the desktop app's save dialogs offer too (`save_accounts_file`,
 // `save_account_settings_file`).
 export const accountsFileName = (now: Date): string =>
-  `accounts-sign-in-${now.toISOString().slice(0, 10)}.json`;
+  datedFileName("accounts-sign-in", "json", now.getTime());
 
 export const settingsFileName = (now: Date): string =>
-  `account-settings-${now.toISOString().slice(0, 10)}.json`;
+  datedFileName("account-settings", "json", now.getTime());
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -263,10 +269,22 @@ const withOwnRows = (own: FarmRowType[], file: FarmRowType[]): FarmRowType[] => 
 // minimum of odds or a loss limit it does not name may be newer than it: the account's own stays.
 const complete = (
   own: PredictionSettingsType,
-  read: FilePredictionsType,
+  { outcome_title, title_filter, ...read }: FilePredictionsType,
 ): PredictionSettingsType => {
-  const said = { filter: null, ...read };
-  const predictions: FilePredictionsType = { ...own, ...said };
+  const said = {
+    filter: null,
+    ...(outcome_title === undefined
+      ? {}
+      : { outcome_titles: mergeTitles([asTitle(outcome_title)]) }),
+    ...(title_filter === undefined
+      ? {}
+      : { title_filters: mergeFilters([{ text: title_filter, enabled: true }]) }),
+    ...read,
+  };
+  const predictions: Omit<FilePredictionsType, "outcome_title" | "title_filter"> = {
+    ...own,
+    ...said,
+  };
 
   // ! A file that names a value and not its switch says it is on.
   for (const key of SAID_WHEN_UNSET) {
